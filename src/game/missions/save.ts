@@ -5,7 +5,7 @@ export type Track = string | { x: number; z: number } | null;
 export interface SaveData { version: 1; /** The one chosen destination. Map, minimap and in-world guidance all read it. */ track: Track; pos: [number, number, number]; yaw: number; hour: number; xp: number; done: string[]; best: Record<string, number>; stats: { defeated: number; captured: number; distance: number; time: number } }
 /** Keeps the prefix from the app's former name so existing saves still load. */
 const KEY = 'halyard.save';
-export const newSave = (): SaveData => ({ version: 1, track: null, pos: [0, 0, 0], yaw: 0, hour: 16.4, xp: 0, done: [], best: {}, stats: { defeated: 0, captured: 0, distance: 0, time: 0 } });
+export const newSave = (): SaveData => ({ version: 1, track: CAMPAIGN[0], pos: [0, 0, 0], yaw: 0, hour: 16.4, xp: 0, done: [], best: {}, stats: { defeated: 0, captured: 0, distance: 0, time: 0 } });
 const num = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 /** The first required mission still to be finished. This list of completed ids is the only record of campaign progress. */
 export const nextStory = (done: readonly string[]) => CAMPAIGN.find((id) => !done.includes(id)) ?? null;

@@ -6,7 +6,7 @@ import { Icon } from './Icon';
 import { drawMap } from './mapTiles';
 import { drawIcon, drawLabels, drawPlayer, ICON, levelOf, markKind, marks, metres, toScreen, toWorld, type MapView2D, type Mark, type MarkKind } from './navigation';
 
-const ZOOM = { min: 0.6, max: 24, step: 1.5 }, PAN = 480;
+const CROWDED = 7, ZOOM = { min: 0.6, max: 24, step: 1.5 }, PAN = 480;
 const FILTERS = { story: 'Story', training: 'Training', trial: 'Trials', done: 'Completed', locked: 'Locked' } as const;
 type Filter = keyof typeof FILTERS;
 const STATUS = { locked: 'Locked', available: 'Available', active: 'In progress', completed: 'Completed', failed: 'Failed, ready to retry' };
@@ -32,14 +32,16 @@ export default function MapView({ game, close, brief }: { game: Game; close: () 
 
   useEffect(() => {
     const c = canvas.current!, x = c.getContext('2d')!, v = view.current, family = getComputedStyle(c).fontFamily, held = new Set<string>(); let raf = 0, last = performance.now(), pad = 0, drag: { x: number; y: number; moved: number } | null = null;
+    /** Zoomed far out the missions share a few pixels, so only the ones that matter stay. */
+    const visible = () => marks(d).filter((m) => api.current.shown(m) && (v.mpp < CROWDED || m.target || m.kind === 'next' || (!!m.mission && m.mission.id === live.current.sel)));
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw); const dt = Math.min(0.1, (now - last) / 1000), dpr = Math.min(2, devicePixelRatio); last = now; steer(dt);
       const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr); if (!w || !h) return; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-      const s: MapView2D = { ...v, mpp: v.mpp / dpr, w, h }, l = marks(d).filter(api.current.shown), p = game.player, size = 20 * dpr; drawMap(x, w, h, v.x, v.z, s.mpp, 0); x.setTransform(1, 0, 0, 1, 0, 0);
+      const s: MapView2D = { ...v, mpp: v.mpp / dpr, w, h }, p = game.player, size = 20 * dpr, l = visible(); drawMap(x, w, h, v.x, v.z, s.mpp, 0); x.setTransform(1, 0, 0, 1, 0, 0);
       const [px, py] = toScreen(s, p.pos.x, p.pos.z), spots = l.map((m) => [...toScreen(s, m.x, m.z), size, size] as [number, number, number, number]), to = l.find((m) => m.target);
       if (to) { const [a, b] = toScreen(s, to.x, to.z); x.setLineDash([10 * dpr, 8 * dpr]); x.lineWidth = 2.5 * dpr; x.strokeStyle = '#f6f9ffb0'; x.beginPath(); x.moveTo(px, py); x.lineTo(a, b); x.stroke(); x.setLineDash([]); }
       drawLabels(x, s, dpr, family, [...spots, [px, py, size, size]]);
-      for (const m of l) { const [a, b] = toScreen(s, m.x, m.z), on = !!m.mission && m.mission.id === live.current.sel; drawIcon(x, m.kind, a, b, on ? size * 1.35 : size, on); if (on || m.target) { x.font = `800 ${13 * dpr}px ${family}`; x.textAlign = 'center'; x.lineJoin = 'round'; x.lineWidth = 4 * dpr; x.strokeStyle = '#060e20'; x.strokeText(m.label, a, b + size * 1.75); x.fillStyle = '#f6f9ff'; x.fillText(m.label, a, b + size * 1.75); } }
+      for (const m of l) { const [a, b] = toScreen(s, m.x, m.z), on = !!m.mission && m.mission.id === live.current.sel; drawIcon(x, m.kind, a, b, on ? size * 1.35 : size, on); if (m.target || (on && v.mpp < CROWDED)) { x.font = `800 ${13 * dpr}px ${family}`; x.textAlign = 'center'; x.lineJoin = 'round'; x.lineWidth = 4 * dpr; x.strokeStyle = '#060e20'; x.strokeText(m.label, a, b + size * 1.75); x.fillStyle = '#f6f9ff'; x.fillText(m.label, a, b + size * 1.75); } }
       drawPlayer(x, px, py, -p.yaw, 15 * dpr);
       if (document.activeElement === c || pad) { x.strokeStyle = '#f6f9ff'; x.lineWidth = 2 * dpr; x.beginPath(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { x.moveTo(w / 2 + a * 5 * dpr, h / 2 + b * 5 * dpr); x.lineTo(w / 2 + a * 15 * dpr, h / 2 + b * 15 * dpr); } x.stroke(); }
     };
@@ -50,7 +52,7 @@ export default function MapView({ game, close, brief }: { game: Game; close: () 
       v.x += dx * PAN * v.mpp * dt; v.z += dy * PAN * v.mpp * dt;
     };
     const point = (e: { clientX: number; clientY: number }): [number, number, MapView2D] => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, { ...v, w: r.width, h: r.height }]; };
-    const pick = (px: number, py: number, s: MapView2D) => { const l = marks(d).filter(api.current.shown).map((m) => { const [a, b] = toScreen(s, m.x, m.z); return { m, r: Math.hypot(a - px, b - py) }; }).filter((q) => q.r < 20 && q.m.mission).sort((a, b) => a.r - b.r)[0]; if (l) api.current.select(l.m.mission!, false); else api.current.waypoint(...toWorld(s, px, py)); };
+    const pick = (px: number, py: number, s: MapView2D) => { const l = visible().map((m) => { const [a, b] = toScreen(s, m.x, m.z); return { m, r: Math.hypot(a - px, b - py) }; }).filter((q) => q.r < 20 && q.m.mission).sort((a, b) => a.r - b.r)[0]; if (l) api.current.select(l.m.mission!, false); else api.current.waypoint(...toWorld(s, px, py)); };
     const down = (e: PointerEvent) => { c.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, moved: 0 }; }, move = (e: PointerEvent) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY, moved: drag.moved + Math.abs(dx) + Math.abs(dy) }; v.x -= dx * v.mpp; v.z -= dy * v.mpp; };
     const up = (e: PointerEvent) => { if (drag && drag.moved < 5) pick(...point(e)); drag = null; };
     const wheel = (e: WheelEvent) => { e.preventDefault(); const [px, py, s] = point(e), a = toWorld(s, px, py); api.current.zoom(Math.exp(e.deltaY * 0.0012)); const b = toWorld({ ...v, w: s.w, h: s.h }, px, py); v.x += a[0] - b[0]; v.z += a[1] - b[1]; };

@@ -61,7 +61,7 @@ export class Director {
   restart(p: Player) { const id = this.active?.id ?? this.result?.id; return !!id && this.start(id, p); }
   abandon(quiet = false) { if (!this.active) return; this.active = null; this.reset(); if (!quiet) this.events.push({ type: 'fail', text: 'Mission abandoned' }); }
   /** Clears everything that belongs to one attempt and nothing else. */
-  private reset() { this.combat.clear(); this.combat.goals = []; this.combat.damageTaken = 1; this.clearStep(); this.markers.length = 0; }
+  private reset() { this.lineT = 0; this.combat.clear(); this.combat.goals = []; this.combat.damageTaken = 1; this.clearStep(); this.markers.length = 0; }
   private clearStep() { this.count = this.wave = this.gate = this.hold = this.hits = this.timer = 0; this.spawned = false; this.timeLeft = null; this.people = []; this.drone = null; this.relay = null; this.brawl = null; this.combat.goals = []; }
   private say(s: string | undefined) { if (s) { this.line = s; this.lineT = 6; } }
   private advance(p: Player) {
@@ -100,7 +100,7 @@ export class Director {
     const s = this.save.stats, moved = Math.min(3, Math.hypot(p.pos.x - this.last.x, p.pos.z - this.last.z)); s.distance += moved; s.time += dt; this.lineT = Math.max(0, this.lineT - dt); this.markers.length = 0; this.near = null; if (p.grounded) { this.feat('move', moved); if (p.state === 'sprint') this.feat('sprint', moved); } this.last.copy(p.pos);
     if (!this.active) return this.roam(p, inp, dt); this.elapsed += dt; const o = this.objective!;
     switch (o.type) {
-      case 'feat': if (this.count >= o.count) this.advance(p); break;
+      case 'feat': if (this.count >= o.count || (o.feat === 'land' && p.grounded)) this.advance(p); break;
       case 'goto': { const t = this.approx(o.at, p); this.beacon(t); if (this.resolve(o.at) && Math.hypot(p.pos.x - t.x, p.pos.z - t.z) < o.radius && (o.anyHeight || Math.abs(p.pos.y - t.y) < 12)) this.advance(p); break; }
       case 'defeat': this.fight(o, p); break;
       case 'web': { const t = this.site(o.at, p); if (!t) break; this.relay = t; this.aimGoal('relay', this.a.copy(t).setY(t.y + 2.6), 1); if (this.hits) this.advance(p); break; }

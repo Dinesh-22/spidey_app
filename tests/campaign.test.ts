@@ -44,6 +44,7 @@ describe('campaign', () => {
   it('pays the first completion once; a replay pays nothing and unlocks nothing', async () => {
     const g = await game(), xp = MISSIONS.find((m) => m.id === 'first-line')!.xp; g.finish('first-line'); expect(g.d.save.xp).toBe(xp); g.finish('first-line'); expect(g.d.save.xp).toBe(xp); expect(g.d.result).toMatchObject({ first: false, xp: 0 }); expect(g.d.save.done).toEqual(['first-line']);
   });
+  it('landing counts when the player is already standing', async () => { const g = await game(); g.d.start('first-line', g.player, MISSIONS[0].steps.findIndex((o) => o.type === 'feat' && o.feat === 'land')); const at = g.d.step; g.step(5); expect(g.d.step).toBeGreaterThan(at); });
   it('optional activities and XP never open a story level', async () => { const g = await game(old(['first-line', 'avenue', 'crosstown', 'garment', 'advanced-lines'], 99999)); expect(g.d.status('dead-air')).toBe('available'); expect(g.d.status('terminal')).toBe('locked'); });
   it('abandoning keeps progress and leaves the mission available', async () => { const g = await game(old(['first-line'], 120)); g.d.start('dead-air', g.player); g.step(3); g.d.abandon(); expect(g.d.status('dead-air')).toBe('available'); expect(g.d.save.xp).toBe(120); expect(g.c.enemies.length).toBe(0); expect(g.c.goals.length).toBe(0); });
   it('running out of time fails the mission; retry resumes at that objective with a fresh clock', async () => {
