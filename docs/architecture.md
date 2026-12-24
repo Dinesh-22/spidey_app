@@ -30,11 +30,19 @@ The render origin rebases every 1,536 m; simulation coordinates do not change.
 | `character/` | state machine and swept move-and-slide (`mover.ts`); all hero movement goes through it |
 | `traversal/` | anchor selection and scoring, rope constraint |
 | `camera/`, `animation/` | follow rig with collision; procedural layered poses driven by simulation state |
-| `combat/` | enemy state machines, hit detection, lock, tether capture |
+| `combat/` | enemy state machines, hit detection, lock, tether capture; `webAim.ts` picks the web target for both the mark and the shot |
 | `world/` | `gen/` builds tiles from packed city data in workers; streamer, road graph, traffic and pedestrians |
 | `render/` | HDR pipeline, cascaded sun, facade/ground/prop materials, effects |
-| `missions/` | mission data, director, save format |
+| `missions/` | mission data, director (progress, objectives, the one tracked destination), save format |
 | `audio/` | fully synthesised sound and music |
+
+## Campaign and navigation
+
+- `save.done`, the list of completed mission ids, is the only record of progress. Locked, available and completed are derived from it; XP never unlocks a mission.
+- `save.track` is the one chosen destination: a mission id, a map position or null. `Director.destination()` turns it, or the running objective,
+  into the place the map, minimap, HUD marker and in-world column all show. `src/ui/navigation.ts` holds the shared icons and coordinate conversion.
+- Saves stay at version 1. One without `track`, or with a locked or invalid one, falls back to the next story mission.
+- The first completion pays XP once. Replays pay nothing. Failure and retry restart the current objective and touch nothing in the save.
 
 ## Invariants
 

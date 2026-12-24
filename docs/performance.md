@@ -1,5 +1,55 @@
 # Performance
 
+## Issue 2: city realism, 2026-12-24
+
+Same machine as below, production build on localhost, identical camera positions, time and weather. "Before" is commit `eb2a8ed`.
+
+High preset, 1600x900, RTX 4060 Laptop:
+
+| View | Frame p50 / p95, before | after | GPU ms, before | after | Draw calls, before | after | Triangles M, before | after | Heap MB, before | after |
+|---|---|---|---|---|---|---|---|---|---|---|
+| street-day | 16.7 / 16.7 | 16.7 / 16.8 | 3.75 | 4.08 | 284 | 294 | 3.23 | 3.56 | 213 | 238 |
+| cross-day | 16.7 / 16.8 | 16.7 / 16.8 | 5.48 | 5.13 | 255 | 259 | 2.83 | 3.15 | 212 | 224 |
+| roof-day | 16.7 / 16.8 | 16.7 / 16.7 | 5.51 | 5.52 | 282 | 285 | 3.09 | 3.37 | 227 | 233 |
+| skyline-day | 16.7 / 16.7 | 16.7 / 16.8 | 5.79 | 5.79 | 304 | 313 | 3.25 | 3.5 | 222 | 257 |
+| street-rain | 16.7 / 16.7 | 16.7 / 16.7 | 5.76 | 5.83 | 307 | 317 | 3.39 | 3.69 | 229 | 251 |
+| street-night | 16.7 / 16.8 | 16.7 / 16.7 | 5.77 | 5.88 | 305 | 315 | 3.37 | 3.69 | 238 | 239 |
+| roof-night | 16.7 / 16.7 | 16.7 / 16.7 | 5.57 | 5.53 | 286 | 289 | 3.14 | 3.42 | 225 | 255 |
+
+Low preset, same views:
+
+| View | Frame p50 / p95, before | after | GPU ms, before | after | Draw calls, before | after | Triangles M, before | after | Heap MB, before | after |
+|---|---|---|---|---|---|---|---|---|---|---|
+| street-day | 16.7 / 16.8 | 16.7 / 16.7 | 3.6 | 4 | 269 | 275 | 2.72 | 2.93 | 230 | 234 |
+| cross-day | 16.7 / 16.7 | 16.7 / 16.7 | 3.89 | 3.72 | 240 | 249 | 2.37 | 2.54 | 217 | 232 |
+| roof-day | 16.7 / 16.8 | 16.7 / 16.7 | 3.05 | 4.64 | 267 | 273 | 2.65 | 2.9 | 218 | 243 |
+| skyline-day | 16.7 / 16.7 | 16.7 / 16.8 | 4.18 | 3.55 | 289 | 299 | 2.82 | 2.99 | 236 | 252 |
+| street-rain | 16.7 / 16.7 | 16.7 / 16.7 | 3.62 | 4.55 | 292 | 302 | 2.86 | 3.08 | 236 | 248 |
+| street-night | 16.7 / 16.7 | 16.7 / 16.7 | 4.68 | 4.41 | 290 | 303 | 2.84 | 3.09 | 239 | 239 |
+| roof-night | 16.7 / 16.8 | 16.7 / 16.7 | 4.19 | 4.24 | 274 | 277 | 2.7 | 2.95 | 225 | 241 |
+
+40 s scripted swing (`SECS=40 npm run test:perf`, High, 1080p):
+
+| Measure | Before | After |
+|---|---|---|
+| FPS | 58.3 | 60 |
+| Frame p50 / p95 / p99 / max | 16.9 / 22.2 / 48.2 / 131.3 ms | 16.8 / 21.8 / 25.0 / 35.8 ms |
+| Missed refreshes | 43 of 2,186 | 22 of 2,250 |
+| GPU mean / p95, sim mean | 6.01 / 6.64 ms, 1.30 ms | 5.55 / 6.56 ms, 1.26 ms |
+| Draw calls mean / max | 298 / 330 | 304 / 337 (target 250: **missed** by both) |
+| Triangles mean / max | 3.18 / 3.46 M | 3.35 / 3.63 M |
+
+The "before" replay may have shared the machine with other work, so read its worst frames with care. It failed the 1% missed-refresh check.
+
+**Intel GPU: about 10% slower.** `low` with automatic scaling at 1080p over 7th Avenue, two alternating runs each: 31.1 and 33.5 FPS before,
+28.3 and 29.5 after. The median frame is 33.3 ms in all four, but p95 went from 33.4 to 50 ms. GPU time went from about 17 to 20 ms, spread
+over new street furniture, fuller trees and shading. The 30 FPS target is met at the median and missed at the high percentiles.
+
+What keeps the cost down: parked cars use a simplified model past 60 m and one shared shape past 130 m, moving cars a simplified model past 45 m,
+and Low draws small fittings to half distance. Before this issue parked cars kept full detail to 110 m, but with a third of the triangles.
+
+Download: JavaScript grew from 2,090 to 2,124 kB gzipped over all chunks. City data is unchanged at 50 MB, about 5 MB of it before play.
+
 ## Tiles generated in the browser, 2026-12-24
 
 High, 1080p, RTX 4060 Laptop, production build on localhost. One 40 s scripted run (`SECS=40 npm run test:perf`), not a repeat of the 20-minute soak.

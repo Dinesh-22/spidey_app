@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import type { Game } from '@/game/runtime/game';
 import type { SaveData } from '@/game/missions/save';
-import type { Bindings } from '@/game/input/actions';
+import { missionById } from '@/game/missions/data';
+import { nextStory } from '@/game/missions/save';
+import type { Settings } from '@/shared/settings';
 import { Keyed } from './keys';
 import styles from './TitleScreen.module.css';
 
 const moves = [
-  ['Web swing', '{grapple} Attach a web   ·   {jump} Release'],
+  ['Web swing', '{hold:grapple} to swing   ·   {let-go:grapple} to fly'],
   ['Web zip', '{zip} Pull toward a marked anchor'],
   ['Air trick', '{trick} Perform a trick in midair'],
 ] as const;
@@ -14,12 +16,12 @@ const moves = [
 interface Props {
   game: Game;
   save: SaveData | null;
-  bindings: Bindings;
+  settings: Settings;
   play: (save: SaveData | null) => void;
-  open: (panel: 'controls' | 'graphics' | 'about' | 'new') => void;
+  open: (panel: 'controls' | 'graphics' | 'about' | 'new' | 'trailer') => void;
 }
 
-export default function TitleScreen({ game, save, bindings, play, open }: Props) {
+export default function TitleScreen({ game, save, settings, play, open }: Props) {
   const [move, setMove] = useState(game.hero.previewMove);
   function cycle(step: number) {
     const next = (move + step + moves.length) % moves.length;
@@ -37,8 +39,9 @@ export default function TitleScreen({ game, save, bindings, play, open }: Props)
       </div>
       <h1 className={`mark ${styles.logo}`}>Spidey <span>Skyrigger</span></h1>
       <nav aria-label="Main menu">
-        {save && <button className="act primary" autoFocus onClick={() => play(save)}>Continue <small>{save.xp} XP · {save.done.length} complete</small></button>}
+        {save && <button className="act primary" autoFocus onClick={() => play(save)}>Continue <small>{missionById(nextStory(save.done))?.title ?? 'Free roam'} · {save.xp} XP</small></button>}
         <button className={save ? "act" : "act primary"} autoFocus={!save} onClick={() => save ? open('new') : play(null)}>New game</button>
+        <button className="act" onClick={() => open('trailer')}>Watch trailer</button>
         <button className="act" onClick={() => open('controls')}>Controls</button>
         <button className="act" onClick={() => open('graphics')}>Settings</button>
         <button className="act" onClick={() => open('about')}>About the city</button>
@@ -48,7 +51,7 @@ export default function TitleScreen({ game, save, bindings, play, open }: Props)
       <button aria-label="Previous move" onClick={() => cycle(-1)}>‹</button>
       <div aria-live="polite">
         <strong>{moves[move][0]}</strong>
-        <div><Keyed text={moves[move][1]} bindings={bindings} /></div>
+        <div><Keyed text={moves[move][1]} settings={settings} /></div>
       </div>
       <button aria-label="Next move" onClick={() => cycle(1)}>›</button>
     </aside>

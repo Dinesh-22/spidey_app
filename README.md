@@ -4,12 +4,15 @@ A third-person superhero game that runs in the browser. You play Halyard, a form
 
 ![Halyard swinging up 7th Avenue](docs/images/swinging.jpg)
 
-> **Status:** in development. Traversal, combat, training, four story missions and three time trials are playable. See [progress](docs/PROGRESS.md) for what is verified and what is still open.
+> **Status:** in development. Traversal, combat, a five-level campaign, optional training and three time trials are playable. See [progress](docs/PROGRESS.md) for what is verified and what is still open.
+
+![The same street before and after the city update](docs/images/issue-2-street-day.jpg)
 
 ## Features
 
 - **Traversal:** physics-based line swinging, zips, slingshot launches, wall-running, climbing, vaulting, perching, gliding and diving
-- **Combat:** melee combos, launchers, line shots, tether captures, dodges with slow motion, and a danger-sense indicator
+- **Combat:** melee combos, launchers, aimed web shots, tether captures, dodges with slow motion, and a danger-sense indicator
+- **Campaign:** five short, forgiving levels with briefings, checkpoints and a map that tracks where to go next
 - **City:** all five boroughs streamed in three levels of detail, with traffic, pedestrians, weather and time of day
 - **Options:** remappable controls, graphics presets with automatic quality scaling, high contrast, reduced motion and captions
 
@@ -52,7 +55,7 @@ This builds the game if it is not already being served, serves it at <http://loc
 | E / N (hold) | Zip / slingshot |
 | C / F / G | Cling to a wall / perch / glide |
 | Left mouse / X / V | Strike / launcher / dodge |
-| B / T / Tab | Line shot / tether / lock on |
+| B / T / Tab | Shoot a web / tether / lock on |
 | M / Esc | Map / pause |
 
 Every action can be remapped under **Settings > Controls**. The [full list](docs/controls.md) has the rest.

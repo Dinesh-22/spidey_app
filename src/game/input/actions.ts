@@ -18,7 +18,7 @@ export const ACTION_LABEL: Record<Action, string> = {
   forward: 'Move forward', back: 'Move back', left: 'Move left', right: 'Move right', jump: 'Jump / release (hold: charge)', sprint: 'Sprint / boost',
   grapple: 'Swing line', grapple2: 'Second line', zip: 'Zip to point', interact: 'Interact / perch', wall: 'Wall cling / let go', crouch: 'Crouch / slide',
   brake: 'Air brake', glide: 'Glide', trick: 'Aerial trick', recover: 'Recover', attack: 'Strike', launcher: 'Launcher', dodge: 'Dodge',
-  tether: 'Tether capture', shoot: 'Line shot (3 bind)', sling: 'Slingshot launch (hold)', lock: 'Target lock / cycle', map: 'City map', photo: 'Photo mode', pause: 'Pause', debug: 'Performance overlay',
+  tether: 'Tether capture', shoot: 'Shoot web', sling: 'Slingshot launch (hold)', lock: 'Target lock / cycle', map: 'City map', photo: 'Photo mode', pause: 'Pause', debug: 'Performance overlay',
 };
 
 export const codeLabel = (c: string) =>

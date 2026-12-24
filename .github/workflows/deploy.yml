@@ -64,6 +64,8 @@ jobs:
 
       # Runs dependency install scripts and the app build, so it does not receive the token.
       - name: Build
+        env:
+          VERCEL: 1 # app/layout.tsx includes Vercel Analytics only when this is set
         run: |
           args=()
           if [ "$TARGET" = production ]; then args+=(--prod); fi

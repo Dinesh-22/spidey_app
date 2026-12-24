@@ -20,7 +20,9 @@ export const AIR_CHAIN: PlayerAttack[] = ['air', 'air', 'slam'];
 export const COMBAT = {
   buffer: 0.22, comboWindow: 0.55, dodgeTime: 0.32, dodgeSpeed: 15, dodgeInvuln: 0.36, dodgeCooldown: 0.42, perfectWindow: 0.24,
   /** Line shots: each hit slows and binds; `bindHits` in a row capture a light target. */
-  lineSpeed: 62, lineRange: 45, lineCooldown: 0.2, lineDamage: 4, bindHits: 3, bindTime: 5, senseRange: 40, focusTime: 0.9, focusScale: 0.35,
+  lineSpeed: 75, lineRange: 55, lineCooldown: 0.16, /** A press during the cooldown or a vault still fires, this many seconds later at most. */ shotBuffer: 0.3, strandTime: 0.45,
+  /** Web aim, radians past the target's edge: assist for near misses, what counts as dead on, and the handicap that keeps an anchor from stealing a shot meant for an enemy. */ aimAssist: 0.13, aimExact: 0.03, anchorBias: 0.06, anchorAssist: 0.07,
+  lineDamage: 4, bindHits: 3, bindTime: 5, senseRange: 40, focusTime: 0.9, focusScale: 0.35,
   lockRange: 32, tetherRange: 24, tetherCooldown: 1.1, captureHealth: 0.4, softCone: 1.25, hitStop: 0.055, maxAttackers: 2, heightReach: 1.9,
 } as const;
 

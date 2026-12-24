@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { CAR_SIZE, parkedKind } from './traffic';
 import type { Collider, PhysicsWorld } from '../physics/physics';
 import { buildSolid, gridHeight, PROP_STRIDE, Q, Y_OFF, type TileData } from './format';
 
@@ -50,7 +51,8 @@ export class WorldStore {
     each('watertower', (x, y, z, _r, s) => P.addCylinder(x, y + 3.6 * s, z, 3.6 * s, 1.75 * s));
     each('bulkhead', (x, y, z, r, s) => P.addBox(x, y + 1.35 * s, z, 1.5 * s, 1.35 * s, 2 * s, r));
     each('hvac', (x, y, z, r, s) => P.addBox(x, y + 0.85 * s, z, 1.1 * s, 0.85 * s, 1.5 * s, r));
-    each('car', (x, y, z, r) => P.addBox(x, y + 0.72, z, 0.92, 0.72, 2.25, r));
+    each('shelter', (x, y, z, r) => P.addBox(x, y + 1.27, z, 2.05, 1.27, 0.55, r));
+    each('car', (x, y, z, r, s) => { const [l, w, h] = CAR_SIZE[parkedKind(s)]; return P.addBox(x, y + h / 2, z, w, h / 2, l - 0.08, r); });
   }
 
   tileAt(x: number, z: number) { return this.tiles.get(tileKey(Math.floor(x / TILE), Math.floor(z / TILE))); }

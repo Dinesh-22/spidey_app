@@ -29,7 +29,7 @@ export function Controls({ s, set }: { s: Settings; set: Set }) {
     <Row label="Automatic wall run" note="Flow onto walls without pressing a key"><Seg label="Automatic wall run" value={s.autoWall} options={YN} onChange={(v) => set({ ...s, autoWall: v })} /></Row>
     <Row label="Swing assist" note="A little extra lift when you release"><Seg label="Swing assist" value={s.swingAssist} options={YN} onChange={(v) => set({ ...s, swingAssist: v })} /></Row>
     <p><button className="act" onClick={() => { set({ ...s, bindings: structuredClone(DEFAULT_BINDINGS) }); setNote('Default keys restored.'); }}>Restore default keys</button></p>
-    <p className="small">A standard gamepad works too: sticks move and look, RT swings, LB second line, RB zip, A jump, X strike, Y launcher, B dodge.</p></>;
+    <p className="small">A standard gamepad works too: sticks move and look, RT swings, LT shoots a web, LB second line, RB zip, A jump, X strike, Y interact and launcher, B dodge. On the map the right stick pans, LT and RT zoom, X finds you and Y sets a waypoint.</p></>;
 }
 function GraphicsTab({ s, set }: { s: Settings; set: Set }) {
   const g = s.graphics, one = (p: Partial<Graphics>) => set({ ...s, graphics: { ...g, ...p, preset: 'custom' } });

@@ -10,7 +10,7 @@ import { streets } from './streets';
 const TILE = 256;
 /** Ground map: 512 texels plus one of true border, so filtering is continuous across tiles. */
 export const GROUND_PX = 514;
-const PROPS = ['lamp', 'signal', 'tree', 'watertower', 'bulkhead', 'hvac', 'vent', 'duct', 'antenna', 'skylight', 'fireescape', 'hydrant', 'trash', 'bench', 'car', 'mailbox'];
+const PROPS = ['lamp', 'signal', 'tree', 'watertower', 'bulkhead', 'hvac', 'vent', 'duct', 'antenna', 'skylight', 'fireescape', 'hydrant', 'trash', 'bench', 'car', 'mailbox', 'shelter', 'newsbox', 'rack', 'planter', 'barrier', 'awning', 'balcony', 'fan', 'pipes', 'hatch'];
 export type Neighbours = (cx: number, cz: number) => Source | undefined;
 
 /** Manhattan test used only for style and yard rules: between the two rivers' axes, in a frame rotated 29 degrees. */
