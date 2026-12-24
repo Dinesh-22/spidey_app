@@ -34,6 +34,11 @@ npx vercel --prod
 
 This uploads the files in your folder, committed or not, and skips the checks. Use `npx vercel` for a preview.
 
+## Analytics
+
+Vercel Web Analytics counts page views on the deployed site, without cookies. `app/layout.tsx` includes it only when `VERCEL=1` is set during the
+build, which the workflow does, so local and CI builds send nothing. Turn it on once under **Analytics** in the Vercel project.
+
 ## City data
 
 The whole city ships with the app: `public/city` holds about 2,560 files, 50 MB, and the browser builds the 3D tiles from them. No object
