@@ -3,7 +3,8 @@ import { humanoidGeometry } from '../animation/humanoid';
 import { clothing } from './streetClothes';
 import { CAR_SIZE, type Car, type CitySim } from '../world/traffic';
 import { addLampLight } from './env';
-import { carGeometry, CAR_COLORS, propMaterial, TAXI } from './props';
+import { propMaterial } from './parts';
+import { carGeometry, CAR_COLORS, TAXI } from './vehicles';
 
 const WALK_LOD = 24, m = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3(1, 1, 1), up = new Vector3(0, 1, 0);
 /** GPU-animated pedestrians: the walk cycle lives in the vertex shader, one draw for everyone. */
