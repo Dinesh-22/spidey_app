@@ -1,0 +1,8 @@
+# Never upload these from a local `vercel deploy`. The packed city in public/city is part of the app and must be uploaded.
+/data
+/docs
+/tests
+/tools
+/public/world
+/public/city.next
+/test-results
