@@ -4,6 +4,8 @@ export type { Walker } from './walkers';
 
 /** Half length, half width and height by vehicle kind (sedan, SUV, taxi, van, bus); matches carGeometry. */
 export const CAR_SIZE = [[2.35, 0.93, 1.44], [2.4, 0.98, 1.76], [2.38, 0.94, 1.5], [2.85, 1.03, 2.5], [5.9, 1.28, 3.1]] as const;
+/** Kind of a parked car from its stored number: used for its model and its collider. */
+export const parkedKind = (s: number) => (s % 11 < 5 ? 0 : s % 11 < 8 ? 1 : s % 11 < 9 ? 2 : 3);
 const DRIVE = { /** Narrowest usable lane. */ lane: 2.6, accel: 2.1, brake: 3.2, hardBrake: 8, headway: 1.1, /** Bumper gap in a queue. */ gap: 2.2, turnSpeed: 5.4, /** Stop line from the end of the road; matches the paint in gen/streets.ts. */ line: 5.6, signalAt: 34 };
 
 /** A cubic path through a junction, planned as soon as the car is on the approach. */
