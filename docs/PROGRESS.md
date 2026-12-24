@@ -29,6 +29,8 @@ Updated 2026-12-24. Status words: **verified** (a test or measurement backs it),
 
 - First Line could not be finished by a player already standing, or clinging to a wall, when it asked them to land.
 - Replaying a mission paid XP again.
+- An enemy knocked off a roof left its mission waiting with nothing marked. Fallen enemies now count as captured, and distant ones are marked.
+- A button still held on a gamepad dismissed the result panel as it opened.
 
 ## Next
 

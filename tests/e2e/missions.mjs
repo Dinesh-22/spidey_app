@@ -10,7 +10,7 @@ await st(() => {
   const point = (v) => { for (let i = 0; i < 3; i++) { const e = game.rig.cam.position; game.rig.yaw = Math.atan2(-(v.x - e.x), -(v.z - e.z)); game.rig.pitch = Math.atan2(v.y - e.y, Math.hypot(v.x - e.x, v.z - e.z)); game.rig.updateAim(); } };
   window.bot = { I, wait, tap, aim, point, until, fight, high };
 });
-  const step = (n, label, f, ms = 12000) => t(`${n}. ${label}`, async () => { const at = await st(() => game.director.step); if (at !== n) throw new Error(`expected step ${n}, at ${at}`); await st(async ([src, n, ms]) => { const f = new Function('b', `return (async()=>{${src}})()`), a = performance.now(); while (game.director.step === n && performance.now() - a < ms) await f(window.bot); window.bot.I.clear(); }, [f, n, ms]); return st((n) => game.director.step === n + 1 || !game.director.active, n); });
+  const step = (n, label, f, ms = 12000) => t(`${n}. ${label}`, async () => { const at = await st(() => game.director.step); if (at !== n) throw new Error(`expected step ${n}, at ${at}`); await st(async ([src, n, ms]) => { const f = new Function('b', `return (async()=>{${src}})()`), a = performance.now(); while (game.director.step === n && performance.now() - a < ms) await f(window.bot); window.bot.I.clear(); }, [f, n, ms]); /* Clearing the keys can finish the next step too, and steps only ever advance in order. */ return st((n) => game.director.step > n || !game.director.active, n); });
 if (part === 'training') {
   const drop = "if(game.player.grounded){await b.tap('Space');await b.wait(250)}";
   await step(0, 'move', "b.I.codeDown('KeyW');await b.wait(100)"); await step(1, 'look', 'b.I.look(120,0);await b.wait(60)'); await step(2, 'jump', "await b.tap('Space');await b.wait(700)");

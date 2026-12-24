@@ -6,6 +6,8 @@ A third-person superhero game that runs in the browser. You play Halyard, a form
 
 > **Status:** in development. Traversal, combat, a five-level campaign, optional training and three time trials are playable. See [progress](docs/PROGRESS.md) for what is verified and what is still open.
 
+![The same street before and after the city update](docs/images/issue-2-street-day.jpg)
+
 ## Features
 
 - **Traversal:** physics-based line swinging, zips, slingshot launches, wall-running, climbing, vaulting, perching, gliding and diving
