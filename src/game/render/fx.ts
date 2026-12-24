@@ -40,17 +40,17 @@ export interface Marker { pos: Vector3; kind: 'beacon' | 'side' | 'waypoint' | '
 const NEAR = 24, COLOR: Record<Marker['kind'], string> = { beacon: '#ff4661', side: '#6fd6ff', waypoint: '#e8f1ff', gate: '#ff8a3c', gateNext: '#6fd6ff', relay: '#c13cff', drone: '#ff4661', person: '#ffc24a' };
 /** World-space objective markers: light columns, race gates and relays. */
 export class Markers {
-  readonly root = new Group(); private col = new CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0); private ring = new TorusGeometry(1, 0.035, 8, 48); private pool: Mesh[] = [];
+  readonly root = new Group(); private col = new CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0); private ring = new TorusGeometry(1, 0.035, 8, 48); private spot = new TorusGeometry(1, 0.012, 6, 64); private pool: Mesh[] = [];
   private make() { const m = new Mesh(this.col, new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: { uC: { value: new Color('#ff8a3c') }, uTime: shared.uTime, uRing: { value: 0 }, uA: { value: 1 } }, vertexShader: 'varying vec3 vP;varying vec3 vN,vV;void main(){vP=position;vec4 m=modelViewMatrix*vec4(position,1.);vN=normalMatrix*normal;vV=-m.xyz;gl_Position=projectionMatrix*m;}', fragmentShader: 'varying vec3 vP,vN,vV;uniform vec3 uC;uniform float uTime,uRing,uA;void main(){float f=abs(dot(normalize(vN),normalize(vV)));float a=uRing>.5?1.8*(.75+.25*sin(uTime*4.+atan(vP.y,vP.x)*6.)):pow(1.-vP.y,2.2)*(.25+.75*f)*(.55+.18*sin(vP.y*30.-uTime*2.4));gl_FragColor=vec4(uC*a*uA*1.2,1.);}' })); m.frustumCulled = false; m.renderOrder = 4; this.root.add(m); this.pool.push(m); return m; }
   update(list: readonly Marker[], cam: PerspectiveCamera) {
     list.forEach((k, i) => {
       const m = (this.pool[i] ?? this.make()) as Mesh<BufferGeometry, ShaderMaterial>, u = m.material.uniforms, gate = k.kind === 'gate' || k.kind === 'gateNext', far = Math.hypot(cam.position.x - k.pos.x, cam.position.z - k.pos.z);
       // Up close a column would cover the player, so it thins out and a ring on the ground takes over.
-      const small = k.kind === 'person' || k.kind === 'drone', flat = !gate && (small || far < NEAR); m.visible = k.kind !== 'drone'; m.geometry = gate || flat ? this.ring : this.col; m.position.copy(k.pos); u.uRing.value = gate || flat ? 1 : 0;
+      const small = k.kind === 'person' || k.kind === 'drone', flat = !gate && (small || far < NEAR); m.visible = k.kind !== 'drone'; m.geometry = gate ? this.ring : flat ? this.spot : this.col; m.position.copy(k.pos); u.uRing.value = gate || flat ? 1 : 0;
       (u.uC.value as Color).set(COLOR[k.kind]); u.uA.value = (k.dim ? 0.35 : 1) * (gate ? 1 : flat ? 0.8 : Math.min(1.7, (far - NEAR) / 45 + 0.05)); m.rotation.set(0, 0, 0);
       if (gate) { m.scale.set(k.radius, k.radius * 1.76, k.radius); m.rotation.y = k.yaw ?? 0; } else if (flat) { m.scale.setScalar(k.radius); m.rotation.x = Math.PI / 2; m.position.y += 0.08; } else m.scale.set(k.radius, 160, k.radius);
     });
     for (let i = list.length; i < this.pool.length; i++) this.pool[i].visible = false;
   }
-  dispose() { this.col.dispose(); this.ring.dispose(); for (const m of this.pool) (m.material as ShaderMaterial).dispose(); }
+  dispose() { this.col.dispose(); this.ring.dispose(); this.spot.dispose(); for (const m of this.pool) (m.material as ShaderMaterial).dispose(); }
 }

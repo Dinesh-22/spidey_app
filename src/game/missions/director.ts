@@ -163,7 +163,7 @@ export class Director {
 
   view(p: Player): ObjectiveView | null {
     const o = this.objective, blank = { progress: '', timer: null, countdown: false };
-    if (!this.active || !o) { if (this.near) return { ...blank, mission: this.near.title, text: this.near.brief, hint: 'Press {interact} for the briefing' }; const d = this.destination(); return d && { ...blank, mission: d.mission ? (d.mission === this.next() ? 'Next mission' : 'Tracking') : 'Tracking', text: d.label, hint: '', progress: `${Math.round(Math.hypot(d.x - p.pos.x, d.z - p.pos.z))} m` }; }
+    if (!this.active || !o) { if (this.near) return { ...blank, mission: this.save.done.includes(this.near.id) ? 'Replay' : 'Mission here', text: this.near.title, hint: 'Press {interact} for the briefing' }; const d = this.destination(); return d && { ...blank, mission: d.mission ? (d.mission === this.next() ? 'Next mission' : 'Tracking') : 'Tracking', text: d.label, hint: '', progress: `${Math.round(Math.hypot(d.x - p.pos.x, d.z - p.pos.z))} m` }; }
     let progress = '', timer: number | null = null; const target = this.markers[0]?.pos;
     if (o.type === 'feat') progress = o.count > 1 && o.feat !== 'move' ? `${Math.min(o.count, Math.floor(this.count))} / ${o.count}` : '';
     else if (o.type === 'defeat' && this.spawned) progress = `${this.combat.enemies.filter((e) => e.alive).length} left${o.waves.length > 1 ? `, wave ${this.wave + 1} of ${o.waves.length}` : ''}`;
