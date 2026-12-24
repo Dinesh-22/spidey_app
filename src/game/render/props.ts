@@ -76,6 +76,8 @@ const FAR_GEO: Record<string, () => BufferGeometry> = {
 /** `near` instances come first in the buffer; only those are submitted to the shadow cascades. */
 interface Pool { mesh: InstancedMesh; cap: number; range: number; near: number; /** Takes every instance beyond SHADOW_RANGE. */ far?: Pool }
 const SHADOW_RANGE = 170, CAR_LOD = 60, SPECK = 130, NO_SHADOW = new Set(['vent', 'duct', 'antenna', 'skylight', 'awning', 'balcony', 'fan', 'pipes', 'hatch', 'shelter']);
+/** Small fittings that Low draws to half the distance. */
+const CLUTTER = new Set(['newsbox', 'rack', 'planter', 'barrier', 'awning', 'balcony', 'fan', 'pipes', 'hatch']);
 const RANGE: Record<string, [number, number]> = { lamp: [420, 1400], signal: [420, 700], watertower: [1000, 900], bulkhead: [700, 2600], hvac: [520, 3600], vent: [260, 3000], duct: [420, 1800], antenna: [380, 1600], skylight: [300, 1600], fireescape: [380, 1600], hydrant: [170, 220], trash: [190, 320], bench: [170, 160], mailbox: [190, 160], shelter: [260, 160], newsbox: [150, 220], rack: [150, 240], planter: [170, 300], barrier: [180, 120], awning: [150, 500], balcony: [260, 1200], fan: [150, 700], pipes: [150, 500], hatch: [150, 400] };
 /** Awning cloth. The generator picks one by adding whole turns to the yaw, which keeps both bays of a shop alike. */
 const CLOTH = ['#7c1f22', '#1d4a34', '#1f3556', '#8a5a1e', '#2a2c30', '#5d2347', '#0f5a63'].map((c) => new Color(c));
@@ -107,7 +109,7 @@ export class Props {
   private done(o: Pool, n: number, near = n) { o.near = near; o.mesh.count = n; o.mesh.visible = n > 0; o.mesh.instanceMatrix.clearUpdateRanges(); o.mesh.instanceMatrix.addUpdateRange(0, n * 16); o.mesh.instanceMatrix.needsUpdate = true; if (o.mesh.instanceColor) o.mesh.instanceColor.needsUpdate = true; }
   private fill(k: string, o: Pool, c: Vector3, list: Entry[]) {
     let n = 0, near = 0, m = 0; const q = o.far;
-    for (const pass of [0, 1]) { this.each(k, o.range, c, list, (x, y, z, r, s, d) => { if (d < SHADOW_RANGE !== (pass === 0)) return; const z1 = k === 'signal' ? 1 : s; if (k === 'signal') { const t = pass && q ? q : o, i = pass && q ? m : n; if (i < t.cap) t.mesh.setColorAt(i, signalCode(s)); } if (pass && q) { if (m < q.cap) this.put(q, m++, x, y, z, r, z1); } else if (n < o.cap) { if (k === 'awning') o.mesh.setColorAt(n, CLOTH[Math.max(0, Math.floor((r + Math.PI) / (2 * Math.PI))) % CLOTH.length]); this.put(o, n++, x, y, z, r, z1); } }); if (!pass) near = n; }
+    for (const pass of [0, 1]) { this.each(k, o.range * (CLUTTER.has(k) ? Math.min(1, this.density * 1.1) : 1), c, list, (x, y, z, r, s, d) => { if (d < SHADOW_RANGE !== (pass === 0)) return; const z1 = k === 'signal' ? 1 : s; if (k === 'signal') { const t = pass && q ? q : o, i = pass && q ? m : n; if (i < t.cap) t.mesh.setColorAt(i, signalCode(s)); } if (pass && q) { if (m < q.cap) this.put(q, m++, x, y, z, r, z1); } else if (n < o.cap) { if (k === 'awning') o.mesh.setColorAt(n, CLOTH[Math.max(0, Math.floor((r + Math.PI) / (2 * Math.PI))) % CLOTH.length]); this.put(o, n++, x, y, z, r, z1); } }); if (!pass) near = n; }
     this.done(o, n, near); if (q) this.done(q, m, 0);
   }
   private fillCars(c: Vector3, list: Entry[]) {
