@@ -2,7 +2,7 @@ name: deploy
 
 # Pull request     -> gates -> preview deployment
 # Push to main     -> gates -> staged production build -> smoke test -> promote to the live domain
-# Setup (Vercel project, GitHub environments, secrets): docs/deployment.md
+# Needs three repository secrets: docs/deployment.md
 on:
   push:
     branches: [main]
@@ -82,16 +82,20 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Deployed to $TARGET: $url" >> "$GITHUB_STEP_SUMMARY"
 
+      # `vercel curl` gets past the login wall that Vercel puts on deployment URLs.
       - name: Smoke test
         env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           URL: ${{ steps.deploy.outputs.url }}
-          BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: |
-          get() { curl --silent --show-error --fail --retry 5 --retry-all-errors --max-time 30 --header "x-vercel-protection-bypass: $BYPASS" "$URL$1"; }
-          get / | grep -i '<title>' > /dev/null
+          get() { vercel curl "$1" --deployment "$URL" --yes -- --silent --show-error --fail --retry 5 --retry-all-errors --max-time 30 --output "$2"; }
+          get / "$RUNNER_TEMP/page.html"
+          grep -qi '<title>Spidey Skyrigger' "$RUNNER_TEMP/page.html"
           # Without the city the page loads but the game cannot start, so check the index and one real chunk.
-          get /city/index.json | jq --exit-status '.chunks | length > 0' > /dev/null
-          get /city/c/0_0.bin | gzip --test
+          get /city/index.json "$RUNNER_TEMP/index.json"
+          jq --exit-status '.chunks | length > 0' "$RUNNER_TEMP/index.json" > /dev/null
+          get /city/c/0_0.bin "$RUNNER_TEMP/chunk.bin"
+          gzip --test < "$RUNNER_TEMP/chunk.bin"
 
       - name: Promote to production
         if: env.TARGET == 'production'

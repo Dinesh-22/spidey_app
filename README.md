@@ -71,7 +71,9 @@ Every action can be remapped under **Settings > Controls**. The [full list](docs
 
 CI runs lint, typecheck, unit tests and a production build.
 
-Pull requests get a preview deployment on Vercel, and `main` deploys to production. See [deployment](docs/deployment.md) for setup.
+### Deployment
+
+The game is live at <https://spidey-skyrigger.vercel.app>. Merging to `main` deploys it automatically, and pull requests get a preview. [Deployment](docs/deployment.md) covers the setup, deploying by hand and rollback.
 
 ### Project layout
 

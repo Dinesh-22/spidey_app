@@ -1,29 +1,35 @@
 # Deployment
 
-`.github/workflows/deploy.yml` deploys to Vercel with the Vercel CLI.
+The game is live at <https://spidey-skyrigger.vercel.app>. Merging to `main` deploys it automatically through `.github/workflows/deploy.yml`.
 
 | Trigger | Result |
 |---|---|
-| Pull request | Lint, typecheck, tests and build, then a preview deployment linked from the pull request |
-| Push to `main`, or a manual run on `main` | The same gates, then a staged production build, a smoke test, and promotion to the live domain |
-| Pull request from a fork or Dependabot | Gates only; these runs have no access to secrets |
+| Push or merge to `main`, or a manual run on `main` | Lint, typecheck, tests and build, then a staged production build, a smoke test, and promotion to the live address |
+| Pull request | The same checks, then a preview deployment linked from the pull request |
+| Pull request from a fork or Dependabot | Checks only; these runs have no access to secrets |
 
-## One-time setup
+Vercel's own Git builds are off in `vercel.json`, so nothing deploys twice.
 
-1. Create and link the project from the repository root: `npx vercel link`. Do not connect the Git repository to the project in
-   Vercel, or every push deploys twice and the Git deployment skips the gates.
-2. In the Vercel project, create a secret under
-   **Settings > Deployment Protection > Protection Bypass for Automation**.
-3. In GitHub, under **Settings > Environments**, create `preview` and `production`. Restrict `production` to the `main` branch, and add
-   required reviewers if releases should wait for approval.
-4. Add these secrets to both environments:
+## Secrets
+
+The workflow needs three repository secrets. `gh secret set` prompts for the value, so it stays out of the shell history.
 
 | Secret | Value |
 |---|---|
-| `VERCEL_TOKEN` | Token from the Vercel account settings, scoped to the team, with an expiry date |
+| `VERCEL_TOKEN` | A token from <https://vercel.com/account/tokens>, scoped to the team, with an expiry date. Replace it before it expires |
 | `VERCEL_ORG_ID` | `orgId` in `.vercel/project.json` |
 | `VERCEL_PROJECT_ID` | `projectId` in `.vercel/project.json` |
-| `VERCEL_AUTOMATION_BYPASS_SECRET` | The bypass secret from step 2 |
+
+To require approval before a release, add reviewers to the `production` environment in the GitHub settings.
+
+## Deploy by hand
+
+```bash
+npx vercel login
+npx vercel --prod
+```
+
+This uploads the files in your folder, committed or not, and skips the checks. Use `npx vercel` for a preview.
 
 ## City data
 
