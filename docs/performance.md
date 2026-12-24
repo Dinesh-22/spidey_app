@@ -1,5 +1,20 @@
 # Performance
 
+## Tiles generated in the browser, 2026-12-24
+
+High, 1080p, RTX 4060 Laptop, production build on localhost. One 40 s scripted run (`SECS=40 npm run test:perf`), not a repeat of the 20-minute soak.
+
+| Measure | Result |
+|---|---|
+| Frame p50 / p95 / p99 / max | 16.7 / 20.6 / 22.9 / 28.5 ms |
+| Missed refreshes | 6 of 2,251 |
+| GPU mean / p95, sim mean | 5.12 / 5.69 ms, 0.78 ms |
+| Draw calls mean / max | 304 / 332 (target 250: **missed**) |
+| Page open to menu ready | 4.2 s, 5.6 MB of city data |
+| Generating one 256 m tile (Node, one thread) | 14-100 ms |
+
+p95 is about 2 ms above the runs below, which used pre-built tiles. `leaks.mjs` passes: counts are flat from the second round trip.
+
 ## Lag investigation, 2026-12-24
 
 **Cause.** This laptop runs PRIME `on-demand`, so an ordinary browser window renders on the Intel GPU, not the RTX 4060. The page asks for

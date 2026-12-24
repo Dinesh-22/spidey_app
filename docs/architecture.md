@@ -17,7 +17,7 @@ requestAnimationFrame (one owner: Game)
 ## Conventions
 
 Metres, seconds, radians. +X east, +Y up, +Z south. Forward is -Z at yaw 0. World origin is Times Square
-(-73.9855, 40.7580). Longitude/latitude exists only in the offline build and at the map boundary (`world/geo.ts`).
+(-73.9855, 40.7580). Longitude/latitude exists only in the city packer and at the map boundary (`world/geo.ts`).
 The render origin rebases every 1,536 m; simulation coordinates do not change.
 
 ## Modules
@@ -31,7 +31,7 @@ The render origin rebases every 1,536 m; simulation coordinates do not change.
 | `traversal/` | anchor selection and scoring, rope constraint |
 | `camera/`, `animation/` | follow rig with collision; procedural layered poses driven by simulation state |
 | `combat/` | enemy state machines, hit detection, lock, tether capture |
-| `world/` | tile format, worker decode, streamer, road graph, traffic and pedestrians |
+| `world/` | `gen/` builds tiles from packed city data in workers; streamer, road graph, traffic and pedestrians |
 | `render/` | HDR pipeline, cascaded sun, facade/ground/prop materials, effects |
 | `missions/` | mission data, director, save format |
 | `audio/` | fully synthesised sound and music |

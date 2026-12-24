@@ -9,22 +9,27 @@
 | `images/` | User-supplied reference screenshots | 2026-12 | Visual reference only; nothing is extracted from them |
 
 Terms above are as understood when the pipeline was written. **Confirm the current NYC Open Data terms and ODbL
-obligations for derived databases before any public release.** Attribution is written into `manifest.json`.
+obligations for derived databases before any public release.** The packed files are committed, so pushing them to a public repository
+is already a release. Attribution is written into `public/city/index.json` and shown in the game.
 
 ## Build
 
-`npm run world:build` runs `osm.py`, `gml.py`, `prep.py`, `routes.py`, `tiles.py`, `map.py` in `tools/world-build`.
-`tiles.py <area> <levels> missing` bakes only absent tiles; `tiles.py <area> 2 finish` and `map.py <area> resume` complete an
-interrupted build. The npm script builds Manhattan; use area `nyc` for all boroughs (about 2 GB output, about 25 minutes of tiles).
+`npm run city:pack` (`tools/city-pack`, TypeScript) turns the raw files into `public/city`. It needs the `osmium` command-line tool. The full city took
+65 seconds with cached inputs on the development machine; the first run also parses 14 GB of CityGML and takes longer. Intermediate files go to `tools/city-pack/.cache`.
+`-- midtown` or `-- manhattan` packs a smaller area, `-- nyc --fresh` ignores the cache, `-- nyc --sizes` prints the size of each part. The output
+replaces `public/city` only once complete. Restart the server afterwards: Next lists public files at boot.
+`npm run city:routes` checks the time-trial gates against the streets; add `-- --write` to save them.
 
-**Memory.** The full-city bake holds about 5 GB, plus 8 workers. On a 16 GB machine it was stopped once for low memory, at the skyline
-stage. Close other programs, or bake `01` first and then `2 finish` (1.9 GB peak); the map stage peaks at 2.9 GB. Restart the server afterwards: Next lists public files at boot.
+Raw files go in `data/raw/nyc`: `DA_WISE_GMLs/DA*_3D_Buildings_Merged.gml`, `new-york-latest.osm.pbf` and `data/raw/osm/new-jersey-latest.osm.pbf`.
 
-| Level | Tile | Content |
-|---|---|---|
-| 0 | 256 m | Buildings, colliders, grapple sockets, props, road graph, signs |
-| 1 | 1,024 m | Simplified buildings |
-| 2 | 4,096 m | Skyline |
+The packed files hold source facts only (roof outlines and heights, street centre lines, parks, water, terrain). Web workers generate
+everything else in `src/game/world/gen`:
+
+| Level | Tile | Generated from | Content |
+|---|---|---|---|
+| 0 | 256 m | 1,024 m chunk (`c/`) and its neighbours | Buildings, colliders, grapple sockets, props, road graph, signs |
+| 1 | 1,024 m | the same chunk | Simplified buildings |
+| 2 | 4,096 m | skyline cell (`s/`) | Buildings of 48 m and over |
 
 ## Limitations
 
@@ -32,6 +37,7 @@ stage. Close other programs, or bake `01` first and then `2 finish` (1.9 GB peak
 - Facades, shopfronts, signs and brands are invented. Windows do not match real buildings.
 - Bridge alignments and widths are from OSM; **deck heights are inferred** (9 % of the crossing, 8-42 m) and towers and cables are generic.
   Carriageways mapped separately become separate decks. Bridges carry no traffic and are not drawn on the city map.
-- New Jersey has no building data, so only a margin near the city limits is baked.
-- Every cell in the build area is baked, including parks and open water. An earlier build skipped 595 empty cells, which
+- New Jersey has no building data, so only a margin near the city limits is included.
+- Sloped roofs (about 4,100 polygons) are flattened to their mean height, and 5 malformed buildings are dropped.
+- Every cell in the build area is playable, including parks and open water. An earlier build skipped 595 empty cells, which
   left holes (including part of Central Park) where the hero hung in mid-air.

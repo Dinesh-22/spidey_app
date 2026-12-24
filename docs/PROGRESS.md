@@ -8,7 +8,7 @@ Updated 2026-12-24. Status words: **verified** (a test or measurement backs it),
 | 2 Character controller | verified | `controls.mjs` ground suite |
 | 3 Core swinging | verified | rope, flow and street-launch tests; no human feel test yet |
 | 4 Advanced traversal | verified | zip, perch, climb, wall-jump, glide, dive, brake, vault; ledges tested on real tiles |
-| 5 NYC world | built, all five boroughs | 17,876 detail tiles, 127 bridge decks; Manhattan is tested by play, Brooklyn and one bridge by screenshot only |
+| 5 NYC world | built, all five boroughs | 1.08 M buildings generated in the browser from 50 MB of packed data, 128 bridge decks; Manhattan is tested by play, Brooklyn and one bridge by screenshot only |
 | 6 Graphics and animation | built | screenshots reviewed; not every pose or enemy animation has been inspected |
 | 7 Combat and missions | verified, travel excepted | training and all four story missions completed by a bot; all 3 time trials completed (0 or 1 assisted reset) |
 | 8 UX | built | menus, save, remap verified; photo export, high contrast, pointer-lock denial and a simulated gamepad verified; no real gamepad tested |

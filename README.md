@@ -15,10 +15,9 @@ A third-person superhero game that runs in the browser. You play Halyard, a form
 
 ## Requirements
 
-- Node.js 22 or later
+- Node.js 22
 - A browser with WebGL 2. Development and testing use Chrome on Linux
 - A dedicated graphics card is strongly recommended
-- **City data, which is not in this repository.** See the next section
 
 ## Getting started
 
@@ -30,31 +29,13 @@ cd spidey_app
 npm ci
 ```
 
-### 2. Build the city
-
-The game cannot start without the generated tiles in `public/world`. They are left out of git because of their size (about 2 GB for the full city, from about 15 GB of source data).
-
-You need Python 3.10, the `osmium` command-line tool, and these source files:
-
-| Source | Location |
-|---|---|
-| NYC 3D Building Model, CityGML (`DA*_3D_Buildings_Merged.gml`) | `data/raw/nyc/DA_WISE_GMLs/` |
-| OpenStreetMap extract, New York | `data/raw/nyc/new-york-latest.osm.pbf` |
-| OpenStreetMap extract, New Jersey | `data/raw/nyc/data/raw/osm/new-jersey-latest.osm.pbf` |
-
-```bash
-python3 -m venv tools/world-build/.venv
-tools/world-build/.venv/bin/pip install -r tools/world-build/requirements.txt
-npm run world:build   # Manhattan
-```
-
-[World data](docs/world-data.md) covers the full-city build, memory needs and known limitations.
-
-### 3. Play
+### 2. Play
 
 ```bash
 npm run play
 ```
+
+The city data is included (`public/city`, about 50 MB). You only need [world data](docs/world-data.md) if you want to rebuild it from source.
 
 This builds the game if it is not already being served, serves it at <http://localhost:3111>, and opens it in its own Chrome window.
 
@@ -84,10 +65,13 @@ Every action can be remapped under **Settings > Controls**. The [full list](docs
 | `npm run lint`, `npm run typecheck` | Static checks |
 | `npm test` | Unit and simulation tests |
 | `npm run preview` | Production build served on port 3111 |
-| `npm run test:e2e` | Browser tests; needs `npm run preview` and city data |
-| `npm run test:perf` | Scripted performance run; same requirements |
+| `npm run test:e2e` | Browser tests; needs `npm run preview` |
+| `npm run test:perf` | Scripted performance run; same requirement |
+| `npm run city:pack` | Rebuild `public/city` from the raw map data |
 
-CI runs lint, typecheck, unit tests and a production build. Tests that need city data skip themselves when it is missing.
+CI runs lint, typecheck, unit tests and a production build.
+
+Pull requests get a preview deployment on Vercel, and `main` deploys to production. See [deployment](docs/deployment.md) for setup.
 
 ### Project layout
 
@@ -97,7 +81,7 @@ src/game/           Game runtime: simulation, world streaming, rendering, audio 
 src/ui/             React menus, HUD and settings
 src/shared/         Settings shared by both
 tests/              Unit tests, and browser tests in tests/e2e
-tools/              Launcher, benchmarks and the offline city build
+tools/              Launcher, benchmarks and the city data packer
 docs/               Architecture, tuning, testing and decision records
 ```
 
@@ -110,7 +94,7 @@ Built with Next.js, React, TypeScript, Three.js and Rapier. Start with the [arch
 3. Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`.
 4. Open a pull request that says what changed and how you tested it.
 
-Do not commit city data, generated tiles, or art and audio you do not have the right to use.
+Do not commit raw map data, or art and audio you do not have the right to use.
 
 ## Credits and data
 
