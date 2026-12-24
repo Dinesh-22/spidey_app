@@ -103,7 +103,7 @@ export class Combat {
   /** One press, one web, at whatever is highlighted. Works from any state with a free hand, including mid-swing. */
   private shootLine(p: Player, cam: CameraIntent) {
     if (this.lineCool > 0 || p.state === 'recover' || p.state === 'stunned' || p.state === 'vault' || p.state === 'ledge') return;
-    this.lineWant = 0; this.lineCool = COMBAT.lineCooldown; this.lineHand = -this.lineHand; const A = this.aim, miss = A.kind === 'range' || A.kind === 'none';
+    this.lineWant = 0; this.lineCool = COMBAT.lineCooldown; this.lineHand = p.rope ? -p.rope.hand : 1; const A = this.aim, miss = A.kind === 'range' || A.kind === 'none';
     const from = this.chest.clone(); from.x += Math.cos(cam.yaw) * 0.25 * this.lineHand; from.z -= Math.sin(cam.yaw) * 0.25 * this.lineHand; const dir = A.kind === 'none' ? cam.aim.clone() : A.pos.clone().sub(from).normalize();
     if ((A.enemy || A.goal) && p.grounded && !this.attack) p.yaw = Math.atan2(-dir.x, -dir.z);
     this.lines.push({ pos: from, prev: from.clone(), vel: dir.multiplyScalar(COMBAT.lineSpeed), life: COMBAT.lineRange / COMBAT.lineSpeed + 0.1, damage: COMBAT.lineDamage, push: 0, to: A.enemy, goal: A.goal, on: A.kind });

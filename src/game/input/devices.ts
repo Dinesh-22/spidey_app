@@ -26,7 +26,7 @@ export class Devices {
   poll(dt: number, s: Settings) {
     const p = navigator.getGamepads?.().find((g) => g?.connected && g.mapping === 'standard'); if (!p || !this.enabled) return; const dz = (x: number) => (Math.abs(x) < 0.16 ? 0 : Math.sign(x) * ((Math.abs(x) - 0.16) / 0.84) ** 1.4), b = (i: number) => p.buttons[i]?.pressed;
     const x = dz(p.axes[0]), y = -dz(p.axes[1]), lx = dz(p.axes[2]), ly = dz(p.axes[3]); let m = 0; const A = (i: number, ...a: Parameters<typeof actionMask>) => { if (b(i)) m |= actionMask(...a); };
-    A(0, 'jump'); A(1, 'dodge'); A(2, 'attack'); A(3, 'launcher'); A(4, 'grapple2'); A(5, 'zip'); A(6, 'brake'); A(7, 'grapple'); A(8, 'map'); A(9, 'pause'); A(10, 'sprint'); A(11, 'lock'); A(12, 'glide'); A(13, 'crouch'); A(14, 'tether'); A(15, 'trick');
+    A(0, 'jump'); A(1, 'dodge'); A(2, 'attack'); A(3, 'launcher', 'interact'); A(4, 'grapple2'); A(5, 'zip'); A(6, 'shoot'); A(7, 'grapple'); A(8, 'map'); A(9, 'pause'); A(10, 'sprint'); A(11, 'lock'); A(12, 'glide'); A(13, 'crouch', 'brake'); A(14, 'tether'); A(15, 'trick');
     if (m || x || y || lx || ly) this.padActive = true; if (this.padActive) { this.buf.setPad(m, x, y); if (lx || ly) this.buf.look(lx * 1150 * dt * (0.6 + 0.4 * s.sensitivity), ly * 780 * dt); }
   }
   dispose() { this.unlock(); for (const f of this.off) f(); this.off = []; }

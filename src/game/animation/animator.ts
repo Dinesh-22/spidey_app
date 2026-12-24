@@ -78,7 +78,8 @@ export const clips = {
     else if (n === 3) { p.arm('R', mix(-30, 158, hit), 16, mix(80, 30, hit)); p.torso(mix(34, -16, hit), 26 * hit); p.leg('R', mix(50, 4, hit), mix(90, 8, hit), 8, 24 * hit); p.leg('L', mix(60, -8, hit), mix(100, 12, hit), 8, 30 * hit); p.hip.y = mix(-0.34, 0, hit); }
     else { p.leg('R', mix(90, -30, hit), mix(110, 6, hit), 6); p.leg('L', 40, 90, 8); p.torso(24, 0); p.arm('R', mix(170, 20, hit), 20, 24); p.arm('L', mix(165, 20, hit), 20, 24); }
   },
-  throw(p: Pose, k: number) { const h = sat(k * 3), r = 1 - sat((k - 0.5) * 2); clips.guard(p, 0); p.arm('R', mix(30, 92, h * r), 12, mix(90, 3, h * r)); p.torso(10, 22 * h * r); },
+  /** Wrist shot. `body` is false when the legs and torso are busy, as in a swing. */
+  throw(p: Pose, k: number, s: Side, body: boolean) { const h = sat(k * 5) * (1 - sat((k - 0.55) * 2.2)); if (body) { clips.guard(p, 0); p.torso(10, (s === 'R' ? 22 : -22) * h); } p.arm(s, mix(30, 92, h), 12, mix(90, 3, h)); },
 };
 
 export class Animator {

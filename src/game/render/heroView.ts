@@ -27,7 +27,7 @@ export class HeroView {
   private line = new Ribbon(20, '#f1ead8', '#b3cfea', 0.35); private loose = new Ribbon(20, '#f1ead8', '#b3cfea', 0.2); private pts = Array.from({ length: 20 }, () => new Vector3()); private loosePts = Array.from({ length: 20 }, () => new Vector3()); private looseT = 0; private hadRope = false; private hand = new Vector3(); private anchor = new Vector3();
   private wing: Mesh; private wingOpen = 0; private landT = 9; private landHard = false; private spin = 0; private t = 0; private zipShot = 0; private snapNext = true;
   /** Combat overlay: strike index, normalised time and active point, or null. */
-  strike: { n: number; k: number; a: number } | null = null; throwT = 9; guard = 0; dodge = 0; /** Danger sense brightens the lenses and cuffs. */ sense = 0; private brace = [0, 1].map(() => new Ribbon(2, '#f1ead8', '#b3cfea', 0.35));
+  strike: { n: number; k: number; a: number } | null = null; throwT = 9; /** Hand that fired last and where at, for the pose and the strand. */ throwSide: Side = 'R'; private throwAt = new Vector3(); guard = 0; dodge = 0; /** Danger sense brightens the lenses and cuffs. */ sense = 0; private brace = [0, 1].map(() => new Ribbon(2, '#f1ead8', '#b3cfea', 0.35));
   constructor() {
     this.root.add(...this.brace.map((r) => r.mesh), this.body.mesh, this.line.mesh, this.loose.mesh);
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(10 * 3), 3).setUsage(DynamicDrawUsage)); g.setAttribute('normal', new BufferAttribute(new Float32Array(10 * 3), 3).setUsage(DynamicDrawUsage)); g.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4, 5, 7, 6, 6, 7, 8, 7, 9, 8]);
@@ -72,6 +72,8 @@ export class HeroView {
     return distance;
   }
 
+  /** Fires from whichever hand is not holding a line. */
+  shoot(p: Player, at: Vector3) { this.throwT = 0; this.throwSide = p.rope && p.rope.hand > 0 ? 'L' : 'R'; this.throwAt.copy(at); }
   onLand(power: number, hard: boolean) { if (power > 6) { this.landT = 0; this.landHard = hard; } }
   snap() { this.snapNext = true; }
 
@@ -98,7 +100,7 @@ export class HeroView {
       case 'stunned': clips.hurt(T, t); break;
       default: { if (v.y < -30 && p.stateTime > 0.25) clips.dive(T, t); else if (v.y > 1.5) clips.rise(T, v.y, 1); else clips.fall(T, t, v.y); rate = 8; }
     }
-    if (this.throwT < 0.4) clips.throw(T, this.throwT / 0.4);
+    if (this.throwT < 0.4) { clips.throw(T, this.throwT / 0.4, this.throwSide, p.grounded && hs < 1); if (this.throwT < 0.24) T.reach[this.throwSide] = this.throwAt; rate = Math.max(rate, 30); }
     if (this.strike) { clips.strike(T, this.strike.n, this.strike.k, this.strike.a); rate = 34; }
     if (this.dodge > 0) { const k = 1 - this.dodge; clips.crouch(T, 0, 0); T.hip.y = -0.5; T.root.setFromAxisAngle(a.set(1, 0, 0), -Math.PI * 2 * k); rate = 40; }
     // Tricks are additive whole-body spins; they never touch the capsule.

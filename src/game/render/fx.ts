@@ -21,6 +21,8 @@ export class Fx {
     const i = this.head; this.head = (i + 1) % MAX; this.p.set([x, y, z], i * 3); this.vel.set([vx, vy, vz], i * 3); this.col.set([col.r, col.g, col.b, alpha], i * 4); this.sz.set([size, soft ? 1 : 0], i * 2); this.life[i] = this.max[i] = life; this.grow[i] = grow; this.grav[i] = grav; this.drag[i] = drag; this.a0[i] = alpha;
   }
   sparks(p: Vector3, k: number, color = '#ffb060') { c.set(color).multiplyScalar(6); for (let i = 0; i < 10 + 20 * k; i++) this.emit(p.x, p.y, p.z, r() * 6 * (0.6 + k), r() * 5 + 2.5, r() * 6 * (0.6 + k), 0.18 + Math.random() * 0.3, 0.05 + Math.random() * 0.05, c, 1, false, -0.08, 12, 1); c.set(color).multiplyScalar(3); this.emit(p.x, p.y, p.z, 0, 0, 0, 0.09, 0.8 + k * 0.7, c, 1, false, 5); }
+  /** Small white burst where a web sticks. */
+  web(p: Vector3) { c.set('#ffffff'); for (let i = 0; i < 9; i++) this.emit(p.x, p.y, p.z, r() * 2.2, r() * 2.2, r() * 2.2, 0.22, 0.09, c, 0.8, true, 0.5, 2, 5); }
   dust(p: Vector3, k: number, ring = 1) { c.set('#b8ae9e'); const n = Math.round(8 + 14 * k); for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, s = (1.6 + Math.random() * 2) * ring; this.emit(p.x + Math.cos(a) * 0.25, p.y + 0.08, p.z + Math.sin(a) * 0.25, Math.cos(a) * s, 0.35 + Math.random() * 0.7, Math.sin(a) * s, 0.5 + Math.random() * 0.5, 0.3 + 0.3 * k, c, 0.3 * Math.min(1, 0.4 + k), true, 1.3, 0, 3); } }
   puff(p: Vector3) { c.set('#c9c2b4'); this.emit(p.x, p.y, p.z, r() * 0.4, 0.4, r() * 0.4, 0.4, 0.18, c, 0.22, true, 0.9, 0, 2); }
   splash(p: Vector3) { c.set('#cfe4ea'); for (let i = 0; i < 40; i++) this.emit(p.x + r() * 0.4, p.y, p.z + r() * 0.4, r() * 3, 3 + Math.random() * 5, r() * 3, 0.7, 0.14, c, 0.5, true, 0.2, 14, 0.4); }
@@ -34,13 +36,20 @@ export class Fx {
   dispose() { this.geo.dispose(); this.mat.dispose(); this.rain.geometry.dispose(); this.rain.material.dispose(); }
 }
 
-export interface Marker { pos: Vector3; kind: 'beacon' | 'gate' | 'gateNext' | 'relay'; radius: number; yaw?: number; dim?: boolean }
+export interface Marker { pos: Vector3; kind: 'beacon' | 'side' | 'waypoint' | 'gate' | 'gateNext' | 'relay' | 'drone' | 'person'; radius: number; yaw?: number; dim?: boolean }
+const NEAR = 24, COLOR: Record<Marker['kind'], string> = { beacon: '#ff4661', side: '#6fd6ff', waypoint: '#e8f1ff', gate: '#ff8a3c', gateNext: '#6fd6ff', relay: '#c13cff', drone: '#ff4661', person: '#ffc24a' };
 /** World-space objective markers: light columns, race gates and relays. */
 export class Markers {
   readonly root = new Group(); private col = new CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0); private ring = new TorusGeometry(1, 0.035, 8, 48); private pool: Mesh[] = [];
   private make() { const m = new Mesh(this.col, new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: { uC: { value: new Color('#ff8a3c') }, uTime: shared.uTime, uRing: { value: 0 }, uA: { value: 1 } }, vertexShader: 'varying vec3 vP;varying vec3 vN,vV;void main(){vP=position;vec4 m=modelViewMatrix*vec4(position,1.);vN=normalMatrix*normal;vV=-m.xyz;gl_Position=projectionMatrix*m;}', fragmentShader: 'varying vec3 vP,vN,vV;uniform vec3 uC;uniform float uTime,uRing,uA;void main(){float f=abs(dot(normalize(vN),normalize(vV)));float a=uRing>.5?1.8*(.75+.25*sin(uTime*4.+atan(vP.y,vP.x)*6.)):pow(1.-vP.y,2.2)*(.25+.75*f)*(.55+.18*sin(vP.y*30.-uTime*2.4));gl_FragColor=vec4(uC*a*uA*1.2,1.);}' })); m.frustumCulled = false; m.renderOrder = 4; this.root.add(m); this.pool.push(m); return m; }
   update(list: readonly Marker[], cam: PerspectiveCamera) {
-    list.forEach((k, i) => { const m = (this.pool[i] ?? this.make()) as Mesh<BufferGeometry, ShaderMaterial>, u = m.material.uniforms, gate = k.kind === 'gate' || k.kind === 'gateNext'; m.visible = true; m.geometry = gate ? this.ring : this.col; m.position.copy(k.pos); u.uRing.value = gate ? 1 : 0; (u.uC.value as Color).set(k.kind === 'relay' ? '#c13cff' : k.kind === 'gateNext' ? '#6fd6ff' : '#ff8a3c'); u.uA.value = (k.dim ? 0.35 : 1) * (gate ? 1 : Math.max(0.12, Math.min(1.7, cam.position.distanceTo(k.pos) / 45))); if (gate) { m.scale.set(k.radius, k.radius * 1.76, k.radius); m.rotation.y = k.yaw ?? 0; } else { m.scale.set(k.radius, 160, k.radius); m.rotation.y = 0; } });
+    list.forEach((k, i) => {
+      const m = (this.pool[i] ?? this.make()) as Mesh<BufferGeometry, ShaderMaterial>, u = m.material.uniforms, gate = k.kind === 'gate' || k.kind === 'gateNext', far = Math.hypot(cam.position.x - k.pos.x, cam.position.z - k.pos.z);
+      // Up close a column would cover the player, so it thins out and a ring on the ground takes over.
+      const small = k.kind === 'person' || k.kind === 'drone', flat = !gate && (small || far < NEAR); m.visible = k.kind !== 'drone'; m.geometry = gate || flat ? this.ring : this.col; m.position.copy(k.pos); u.uRing.value = gate || flat ? 1 : 0;
+      (u.uC.value as Color).set(COLOR[k.kind]); u.uA.value = (k.dim ? 0.35 : 1) * (gate ? 1 : flat ? 0.8 : Math.min(1.7, (far - NEAR) / 45 + 0.05)); m.rotation.set(0, 0, 0);
+      if (gate) { m.scale.set(k.radius, k.radius * 1.76, k.radius); m.rotation.y = k.yaw ?? 0; } else if (flat) { m.scale.setScalar(k.radius); m.rotation.x = Math.PI / 2; m.position.y += 0.08; } else m.scale.set(k.radius, 160, k.radius);
+    });
     for (let i = list.length; i < this.pool.length; i++) this.pool[i].visible = false;
   }
   dispose() { this.col.dispose(); this.ring.dispose(); for (const m of this.pool) (m.material as ShaderMaterial).dispose(); }
