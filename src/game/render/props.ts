@@ -3,7 +3,8 @@ import { PROP_STRIDE } from '../world/format';
 import type { Entry } from '../world/streamer';
 import { shared } from './env';
 import { box, cyl, merge, part, propMaterial } from './parts';
-import { CAR_COLORS, carGeometry, farCar, TAXI } from './vehicles';
+import { farSignal, signalCode, signalGeometry, signalMaterial } from './signals';
+import { CAR_COLORS, carGeometry, parkedKind, TAXI, vehicleMaterial, VEHICLES } from './vehicles';
 
 /** Crown outlines: broad spreading, and upright oval. */
 const CROWN = [{ y: 3.5, h: 4.4, r: 1.75, blob: 1.38 }, { y: 3.1, h: 5.6, r: 1.2, blob: 1.2 }];
@@ -39,7 +40,7 @@ function treeMaterial() {
 }
 const GEO: Record<string, () => BufferGeometry> = {
   lamp: () => merge([part(cyl(0.075, 0.12, 8, 8), '#3a3f41', 0, [0, 4, 0]), part(cyl(0.17, 0.21, 0.7, 8), '#33383a', 0, [0, 0.35, 0]), part(cyl(0.045, 0.055, 2.3, 6), '#3a3f41', 0, [0, 8.15, 1.05], [Math.PI / 2 - 0.16, 0, 0]), part(box(0.3, 0.13, 0.75), '#4a5052', 0, [0, 8.32, 2.35]), part(box(0.22, 0.03, 0.55), '#ffd9a0', 9, [0, 8.24, 2.35])]),
-  signal: () => { const p = [part(cyl(0.09, 0.13, 6, 8), '#59614f', 0, [0, 3, 0]), part(cyl(0.05, 0.07, 6.4, 6), '#59614f', 0, [-3.1, 5.9, 0], [0, 0, Math.PI / 2])]; for (const x of [-3.2, -6]) { p.push(part(box(0.34, 1.02, 0.28), '#b98a1a', 0, [x, 5.55, 0])); ([['#4a0d0a', 0.32, 0], ['#4a3208', 0, 0], ['#35ff9a', -0.32, 6]] as const).forEach(([c, y, g]) => p.push(part(cyl(0.105, 0.105, 0.06, 12), c, g, [x, 5.55 + y, 0.16], [Math.PI / 2, 0, 0]))); } p.push(part(box(0.42, 0.42, 0.14), '#23262a', 0, [0, 2.7, 0.18]), part(box(0.24, 0.26, 0.02), '#ffb060', 5, [0, 2.7, 0.26])); return merge(p); },
+  signal: signalGeometry,
   watertower: () => { const p: BufferGeometry[] = [part(cyl(1.7, 1.75, 3.3, 20), '#6b5442', 0, [0, 5.1, 0]), part(new ConeGeometry(1.95, 1.05, 20), '#7a6a58', 0, [0, 7.25, 0]), part(cyl(1.95, 1.95, 0.16, 16), '#33302d', 0, [0, 3.38, 0])]; for (const y of [3.9, 4.6, 5.3, 6, 6.5]) p.push(part(new TorusGeometry(1.755, 0.022, 4, 20), '#2b2826', 0, [0, y, 0], [Math.PI / 2, 0, 0])); for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283; p.push(part(box(0.03, 3.28, 0.02), '#4f3d30', 0, [Math.cos(a) * 1.735, 5.1, Math.sin(a) * 1.735], [0, -a, 0])); } for (const x of [-1.2, 1.2]) for (const z of [-1.2, 1.2]) p.push(part(box(0.15, 3.4, 0.15), '#2e2c2a', 0, [x, 1.7, z])); for (const s of [-1, 1]) for (const r of [-1, 1]) p.push(part(box(0.06, 3.9, 0.06), '#2e2c2a', 0, [0, 1.75, s * 1.2], [0, 0, r * 0.68]), part(box(0.06, 3.9, 0.06), '#2e2c2a', 0, [s * 1.2, 1.75, 0], [r * 0.68, 0, 0])); return merge(p); },
   bulkhead: () => merge([part(box(3, 2.7, 4), '#8a8278', 0, [0, 1.35, 0]), part(box(3.25, 0.14, 4.25), '#4d4b48', 0, [0, 2.75, 0]), part(box(0.95, 2.05, 0.06), '#3c4448', 0, [0.4, 1.03, 2.02]), part(box(0.24, 0.14, 0.14), '#ffcf8a', 8, [0.4, 2.3, 2.08])]),
   hvac: () => { const p = [part(box(2.2, 1.45, 3), '#9a9d9c', 0, [0, 0.95, 0]), part(box(2.05, 0.24, 2.85), '#55585a', 0, [0, 0.12, 0])]; for (const z of [-0.75, 0.75]) p.push(part(cyl(0.55, 0.55, 0.2, 16), '#4b4e50', 0, [0, 1.76, z]), part(cyl(0.47, 0.47, 0.05, 16), '#1d1f20', 0, [0, 1.85, z])); for (let i = 0; i < 7; i++) p.push(part(box(2.24, 0.05, 2.6), '#73777a', 0, [0, 0.45 + i * 0.17, 0])); return merge(p); },
@@ -69,12 +70,12 @@ const FAR_GEO: Record<string, () => BufferGeometry> = {
   watertower: () => merge([part(cyl(1.7, 1.75, 3.3, 8), '#5f4b3b', 0, [0, 5.1, 0]), part(new ConeGeometry(1.95, 1.05, 8), '#7a6a58', 0, [0, 7.25, 0]), ...[-1.2, 1.2].flatMap((x) => [-1.2, 1.2].map((z) => part(box(0.17, 3.4, 0.17), '#2e2c2a', 0, [x, 1.7, z])))]),
   hvac: () => merge([part(box(2.2, 1.6, 3), '#8b8e8d', 0, [0, 0.9, 0]), ...[-0.75, 0.75].map((z) => part(box(0.95, 0.16, 0.95), '#3a3d3f', 0, [0, 1.78, z]))]),
   fireescape: () => merge([part(box(3.6, 0.05, 1.05), '#2b2a2a', 0, [0, 0, 0.55]), part(box(3.6, 0.06, 0.05), '#2b2a2a', 0, [0, 0.98, 1.05]), part(box(3.6, 0.06, 0.05), '#2b2a2a', 0, [0, 0.5, 1.05]), part(box(0.05, 4.5, 0.4), '#2b2a2a', 0, [0.2, 1.65, 0.45], [0, 0, -0.75])]),
-  signal: () => merge([part(cyl(0.09, 0.13, 6, 4), '#59614f', 0, [0, 3, 0]), part(box(6.4, 0.12, 0.12), '#59614f', 0, [-3.1, 5.9, 0]), ...[-3.2, -6].map((x) => part(box(0.34, 1.02, 0.28), '#b98a1a', 0, [x, 5.55, 0]))]),
+  signal: farSignal,
 };
 
 /** `near` instances come first in the buffer; only those are submitted to the shadow cascades. */
 interface Pool { mesh: InstancedMesh; cap: number; range: number; near: number; /** Takes every instance beyond SHADOW_RANGE. */ far?: Pool }
-const SHADOW_RANGE = 170, CAR_LOD = 110, NO_SHADOW = new Set(['vent', 'duct', 'antenna', 'skylight', 'awning', 'balcony', 'fan', 'pipes', 'hatch', 'shelter']);
+const SHADOW_RANGE = 170, CAR_LOD = 60, NO_SHADOW = new Set(['vent', 'duct', 'antenna', 'skylight', 'awning', 'balcony', 'fan', 'pipes', 'hatch', 'shelter']);
 const RANGE: Record<string, [number, number]> = { lamp: [420, 1400], signal: [420, 700], watertower: [1000, 900], bulkhead: [700, 2600], hvac: [520, 3600], vent: [260, 3000], duct: [420, 1800], antenna: [380, 1600], skylight: [300, 1600], fireescape: [380, 1600], hydrant: [170, 220], trash: [190, 320], bench: [170, 160], mailbox: [190, 160], shelter: [260, 160], newsbox: [150, 220], rack: [150, 240], planter: [170, 300], barrier: [180, 120], awning: [150, 500], balcony: [260, 1200], fan: [150, 700], pipes: [150, 500], hatch: [150, 400] };
 /** Awning cloth. The generator picks one by adding whole turns to the yaw, which keeps both bays of a shop alike. */
 const CLOTH = ['#7c1f22', '#1d4a34', '#1f3556', '#8a5a1e', '#2a2c30', '#5d2347', '#0f5a63'].map((c) => new Color(c));
@@ -82,13 +83,14 @@ const m4 = new Matrix4(), q4 = new Quaternion(), up = new Vector3(0, 1, 0), v3 =
 
 /** City furniture. One instanced pool per type, refilled in slices as the player moves. */
 export class Props {
-  readonly root = new Group(); private pools = new Map<string, Pool>(); private mat = propMaterial(); private leaf = treeMaterial(); private cars: Pool[] = []; private treeNear: Pool[] = []; private treeFar: Pool; private treeDist: Pool; private carFar: Pool; private jobs: (() => void)[] = []; private at = new Vector3(1e9, 0, 0); private ver = -1; density = 1;
+  readonly root = new Group(); private pools = new Map<string, Pool>(); private mat = propMaterial(); private signal = signalMaterial(); private paint = VEHICLES.slice(0, 4).map((k) => vehicleMaterial(k, false)); private leaf = treeMaterial(); private cars: Pool[] = []; private treeNear: Pool[] = []; private treeFar: Pool; private treeDist: Pool; private carFar: Pool[]; private jobs: (() => void)[] = []; private at = new Vector3(1e9, 0, 0); private ver = -1; density = 1;
   constructor() {
     const pool = (g: BufferGeometry, mat: MeshStandardMaterial, cap: number, range: number, shadow = true) => { const m = new InstancedMesh(g, mat, cap); m.count = 0; m.instanceMatrix.setUsage(DynamicDrawUsage); m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; this.root.add(m); const o: Pool = { mesh: m, cap, range, near: 0 }; let all = 0; m.onBeforeShadow = () => { all = m.count; m.count = Math.min(all, o.near); }; m.onAfterShadow = () => { m.count = all; }; return o; };
-    for (const [k, [range, cap]] of Object.entries(RANGE)) this.pools.set(k, pool(GEO[k](), this.mat, cap, range, range > 180 && !NO_SHADOW.has(k))); for (const [k, g] of Object.entries(FAR_GEO)) this.pools.get(k)!.far = pool(g(), this.mat, RANGE[k][1], RANGE[k][0], false);
+    for (const [k, [range, cap]] of Object.entries(RANGE)) this.pools.set(k, pool(GEO[k](), k === 'signal' ? this.signal : this.mat, cap, range, range > 180 && !NO_SHADOW.has(k))); for (const [k, g] of Object.entries(FAR_GEO)) this.pools.get(k)!.far = pool(g(), k === 'signal' ? this.signal : this.mat, RANGE[k][1], RANGE[k][0], false);
     this.pools.get('awning')!.mesh.setColorAt(0, CLOTH[0]);
-    this.carFar = pool(farCar(), this.mat, 1600, 330, false); this.carFar.mesh.setColorAt(0, TAXI);
-    for (const k of ['sedan', 'suv', 'taxi', 'van'] as const) { const p = pool(carGeometry(k), this.mat, 700, 330); p.mesh.setColorAt(0, TAXI); this.cars.push(p); } for (const i of [1, 2]) this.treeNear.push(pool(treeGeometry(true, i), this.leaf, 260, 75, false)); this.treeFar = pool(treeGeometry(false, 3), this.leaf, 2500, 950, true); this.treeDist = pool(treeGeometry(false, 4, true), this.leaf, 9000, 950, false);
+    this.carFar = VEHICLES.slice(0, 4).map((k) => { const p = pool(carGeometry(k, false, true), this.mat, 900, 330, false); p.mesh.setColorAt(0, TAXI); return p; });
+    { const o = this.pools.get('signal')!; for (const q of [o, o.far!]) q.mesh.setColorAt(0, signalCode(0)); }
+    for (const [i, k] of VEHICLES.slice(0, 4).entries()) { const p = pool(carGeometry(k), this.paint[i], 700, 330); p.mesh.setColorAt(0, TAXI); this.cars.push(p); } for (const i of [1, 2]) this.treeNear.push(pool(treeGeometry(true, i), this.leaf, 260, 75, false)); this.treeFar = pool(treeGeometry(false, 3), this.leaf, 2500, 950, true); this.treeDist = pool(treeGeometry(false, 4, true), this.leaf, 9000, 950, false);
   }
   /** Call every frame; does nothing unless tiles changed or the player moved far enough. */
   update(p: Vector3, version: number, tiles: () => Iterable<Entry>) {
@@ -102,20 +104,19 @@ export class Props {
   private done(o: Pool, n: number, near = n) { o.near = near; o.mesh.count = n; o.mesh.visible = n > 0; o.mesh.instanceMatrix.clearUpdateRanges(); o.mesh.instanceMatrix.addUpdateRange(0, n * 16); o.mesh.instanceMatrix.needsUpdate = true; if (o.mesh.instanceColor) o.mesh.instanceColor.needsUpdate = true; }
   private fill(k: string, o: Pool, c: Vector3, list: Entry[]) {
     let n = 0, near = 0, m = 0; const q = o.far;
-    for (const pass of [0, 1]) { this.each(k, o.range, c, list, (x, y, z, r, s, d) => { if (d < SHADOW_RANGE !== (pass === 0)) return; const z1 = k === 'signal' ? 1 : s; if (pass && q) { if (m < q.cap) this.put(q, m++, x, y, z, r, z1); } else if (n < o.cap) { if (k === 'awning') o.mesh.setColorAt(n, CLOTH[Math.max(0, Math.floor((r + Math.PI) / (2 * Math.PI))) % CLOTH.length]); this.put(o, n++, x, y, z, r, z1); } }); if (!pass) near = n; }
+    for (const pass of [0, 1]) { this.each(k, o.range, c, list, (x, y, z, r, s, d) => { if (d < SHADOW_RANGE !== (pass === 0)) return; const z1 = k === 'signal' ? 1 : s; if (k === 'signal') { const t = pass && q ? q : o, i = pass && q ? m : n; if (i < t.cap) t.mesh.setColorAt(i, signalCode(s)); } if (pass && q) { if (m < q.cap) this.put(q, m++, x, y, z, r, z1); } else if (n < o.cap) { if (k === 'awning') o.mesh.setColorAt(n, CLOTH[Math.max(0, Math.floor((r + Math.PI) / (2 * Math.PI))) % CLOTH.length]); this.put(o, n++, x, y, z, r, z1); } }); if (!pass) near = n; }
     this.done(o, n, near); if (q) this.done(q, m, 0);
   }
   private fillCars(c: Vector3, list: Entry[]) {
-    const n = [0, 0, 0, 0]; let m = 0; const f = this.carFar;
+    const n = [0, 0, 0, 0], m = [0, 0, 0, 0];
     this.each('car', 330, c, list, (x, y, z, r, s, d) => {
-      const t = s % 11 < 5 ? 0 : s % 11 < 8 ? 1 : s % 11 < 9 ? 2 : 3, col = t === 2 ? TAXI : CAR_COLORS[(s * 7) % 10 | 0], o = d < CAR_LOD ? this.cars[t] : f; if (o === f) { if (m < f.cap) { this.put(f, m, x, y, z, r, 1); f.mesh.setColorAt(m++, col); } }
-      else if (n[t] < o.cap) { this.put(o, n[t], x, y, z, r, 1); o.mesh.setColorAt(n[t]++, col); }
-    }); this.cars.forEach((o, i) => this.done(o, n[i])); this.done(f, m, 0);
+      const t = parkedKind(s), col = t === 2 ? TAXI : CAR_COLORS[(s * 7) % 10 | 0], near = d < CAR_LOD, o = (near ? this.cars : this.carFar)[t], k = near ? n : m; if (k[t] < o.cap) { this.put(o, k[t], x, y, z, r, 1); o.mesh.setColorAt(k[t]++, col); }
+    }); this.cars.forEach((o, i) => this.done(o, n[i])); this.carFar.forEach((o, i) => this.done(o, m[i], 0));
   }
   private fillTrees(c: Vector3, list: Entry[]) {
     const n = [0, 0]; let f = 0, g = 0, i = 0;
     this.each('tree', 950, c, list, (x, y, z, r, s, d) => { i++; if (d < 75 && n[i & 1] < 260) this.put(this.treeNear[i & 1], n[i & 1]++, x, y - 0.1, z, r, s); else if (d < SHADOW_RANGE && f < this.treeFar.cap) this.put(this.treeFar, f++, x, y - 0.1, z, r, s); else if (g < this.treeDist.cap && (d < 350 || (i * 0.618) % 1 < this.density)) this.put(this.treeDist, g++, x, y - 0.1, z, r, s); });
     this.treeNear.forEach((o, k) => this.done(o, n[k])); this.done(this.treeFar, f); this.done(this.treeDist, g, 0);
   }
-  dispose() { for (const o of [...[...this.pools.values()].flatMap((x) => (x.far ? [x, x.far] : [x])), ...this.cars, this.carFar, ...this.treeNear, this.treeFar, this.treeDist]) { o.mesh.geometry.dispose(); o.mesh.dispose(); } this.mat.dispose(); this.leaf.dispose(); }
+  dispose() { for (const o of [...[...this.pools.values()].flatMap((x) => (x.far ? [x, x.far] : [x])), ...this.cars, ...this.carFar, ...this.treeNear, this.treeFar, this.treeDist]) { o.mesh.geometry.dispose(); o.mesh.dispose(); } this.mat.dispose(); this.signal.dispose(); for (const m of this.paint) m.dispose(); this.leaf.dispose(); }
 }

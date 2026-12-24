@@ -39,7 +39,7 @@ export class Game {
   private raf = 0; private last = 0; running = false; private disposed = false; private look = { x: 0, y: 0 }; private rpos = new Vector3(); private col = new Color(); time = 0; hour = 16.4;
   private constructor(readonly canvas: HTMLCanvasElement, public settings: Settings) {
     this.gl = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); this.gl.toneMapping = NoToneMapping; this.gl.outputColorSpace = LinearSRGBColorSpace; this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = PCFShadowMap; this.gl.info.autoReset = false; { const c = this.gl.getContext(), x = c.getExtension('WEBGL_debug_renderer_info'); this.gpuName = String(c.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : c.RENDERER) ?? ''); }
-    this.phys = new PhysicsWorld(); this.store = new WorldStore(this.phys); this.player = new Player(this.phys, this.store); this.rig = new CameraRig(this.phys); this.input = new InputBuffer(settings.bindings); this.devices = new Devices(canvas, this.input); this.env = new Environment(this.gl); this.sun = new Sun(settings.graphics.shadows, 420); this.streamer = new Streamer(this.store, this.phys, this.tiles); this.pipe = new Pipeline(this.gl); this.tele = new Telemetry(this.gl); this.combat = new Combat(this.phys, this.store); this.director = new Director(this.phys, this.store, this.combat, this.graph, newSave());
+    this.phys = new PhysicsWorld(); this.store = new WorldStore(this.phys); this.player = new Player(this.phys, this.store); this.city.ground = (x, z) => this.store.ground(x, z); this.rig = new CameraRig(this.phys); this.input = new InputBuffer(settings.bindings); this.devices = new Devices(canvas, this.input); this.env = new Environment(this.gl); this.sun = new Sun(settings.graphics.shadows, 420); this.streamer = new Streamer(this.store, this.phys, this.tiles); this.pipe = new Pipeline(this.gl); this.tele = new Telemetry(this.gl); this.combat = new Combat(this.phys, this.store); this.director = new Director(this.phys, this.store, this.combat, this.graph, newSave());
     this.scene.add(this.env.dome, this.sun.light, this.tiles.root, this.props.root, this.crowd.root, this.signs.root, this.hero.root, this.foes.root, this.fx.root, this.markers.root, this.objects.root); this.tiles.onTile = (e, on) => { if (e.lod) return; this.signs.onTile(e, on); if (on) this.graph.addTile(e); else this.graph.removeTile(e.key); }; this.apply(settings);
   }
   static async create(canvas: HTMLCanvasElement, s: Settings) { await initPhysics(); const g = new Game(canvas, s); await g.streamer.init(); return g; }
@@ -120,18 +120,20 @@ export class Game {
     const cam = { yaw: this.rig.yaw, aim: this.rig.aim, eye: this.rig.cam.position }, p = this.player;
     // Hit-stop slows the whole simulation briefly; the clock stays fixed-step.
     const c = this.combat; c.focus = Math.max(0, c.focus - dt); const slow = c.hitStop > 0 ? 0.12 : c.focus > 0 ? COMBAT.focusScale : 1; c.hitStop = Math.max(0, c.hitStop - dt);
-    const alpha = this.clock.advance(dt * slow, (h) => { const inp = this.input.sample(); this.hotkeys(inp); if (this.mode !== 'play') return; c.tick(inp, p, cam, h); p.tick(inp, cam, h); this.director.tick(p, inp, h); this.city.step(h, p.pos.x, p.pos.y, p.pos.z); if (p.state !== 'vault' && p.state !== 'ledge') { const k = this.city.push(p.pos.x, p.pos.y - BODY.feet, p.pos.z, BODY.radius); if (k) p.shove(k.x, k.z); } this.phys.step(); this.drain(); }); const simMs = performance.now() - t0;
+    const alpha = this.clock.advance(dt * slow, (h) => { const inp = this.input.sample(); this.hotkeys(inp); if (this.mode !== 'play') return; c.tick(inp, p, cam, h); p.tick(inp, cam, h); this.director.tick(p, inp, h); if (this.combat.engaged) this.city.alarm(p.pos.x, p.pos.z); this.city.view = { x: -Math.sin(this.rig.yaw), z: -Math.cos(this.rig.yaw) }; this.city.step(h, p.pos.x, p.pos.y, p.pos.z); if (p.state !== 'vault' && p.state !== 'ledge') { const k = this.city.push(p.pos.x, p.pos.y - BODY.feet, p.pos.z, BODY.radius); if (k) p.shove(k.x, k.z); } this.phys.step(); this.drain(); }); const simMs = performance.now() - t0;
     this.rig.lock = c.lock ? c.lock.pos : null; this.cosmetics(dt); if ((this.saveT += dt) > 20 && p.grounded) { this.saveT = 0; this.persist(); }
     this.streamer.update(this.player.pos, this.player.vel); this.render(alpha, dt); this.tele.frame(ms, simMs, performance.now() - t0); this.scaleResolution(dt); this.onFrame?.(dt);
   }
   private hotkeys(i: InputFrame) { for (const a of ['pause', 'map', 'photo', 'debug'] as const) if (i.pressed(a)) this.onAction?.(a); }
   private pan(p: Vector3) { const d = this.handV.copy(p).sub(this.rig.cam.position); const l = d.length() || 1; return ((d.x * Math.cos(this.rig.yaw) - d.z * Math.sin(this.rig.yaw)) / l) * Math.min(1, l / 4) * 0.8; }
 
+  /** People nearby react, unless it happens well above them. */
+  private startle(at: Vector3, strength: number) { if (at.y - (this.store.ground(at.x, at.z) ?? at.y) < 4) this.city.scare(at.x, at.z, strength); }
   /** Turns simulation events into feedback and objective progress. */
   private drain() {
     const p = this.player, A = this.audio, D = this.director, cue = (c: Cue, k = 1, at?: Vector3) => A.play(c, at ? k * Math.min(1, 14 / (4 + at.distanceTo(p.pos))) : k, at ? this.pan(at) : 0);
     for (const e of p.events.splice(0)) switch (e.type) {
-      case 'land': D.feat('land'); this.hero.onLand(e.power, e.hard); if (e.power > 5) { cue(e.hard ? 'hardland' : 'land', Math.min(1, e.power / 22)); this.fx.dust(this.feet(), Math.min(1, e.power / 30)); } if (e.hard) this.rig.impulse(0.8); break;
+      case 'land': D.feat('land'); this.hero.onLand(e.power, e.hard); if (e.power > 5) { cue(e.hard ? 'hardland' : 'land', Math.min(1, e.power / 22)); this.fx.dust(this.feet(), Math.min(1, e.power / 30)); if (e.power > 9) this.startle(p.pos, Math.min(1, e.power / 26)); } if (e.hard) this.rig.impulse(0.8); break;
       case 'step': cue(e.surface === Surface.Grass || e.surface === Surface.Water ? 'step2' : 'step', p.state === 'sprint' || p.onWall ? 1 : 0.65); if (p.state === 'sprint') this.fx.puff(this.feet()); break;
       case 'attach': cue('attach'); D.feat('attach'); break; case 'transfer': D.feat('transfer'); break; case 'release': cue('release'); D.feat('release'); break; case 'boost': cue('boost'); D.feat('boost'); break;
       case 'sling': cue('boost'); cue('jump', 0.8); this.fx.dust(this.feet(), 0.8, 1.8); this.rig.impulse(0.4 + 0.4 * (e.power ?? 0)); break;
@@ -142,8 +144,8 @@ export class Game {
     }
     for (const e of this.combat.events.splice(0)) switch (e.type) {
       case 'swing': cue('whoosh'); break; case 'dodge': cue('dodge'); D.feat('dodge'); break; case 'perfect': cue('perfect'); this.onNotice?.({ kind: 'toast', text: 'Perfect dodge' }); break;
-      case 'hit': cue(e.kill ? 'kill' : 'hit', e.power, e.pos); this.fx.sparks(e.pos, e.power); this.rig.impulse(0.15 + e.power * 0.3); D.feat('hit'); break;
-      case 'slam': cue('slam', 1, e.pos); this.fx.dust(e.pos, 1, 2.6); this.rig.impulse(Math.max(0, 0.9 - e.pos.distanceTo(p.pos) * 0.05)); break; case 'shot': cue('shot'); break; case 'windup': cue('windup', 1, e.enemy.pos); break;
+      case 'hit': cue(e.kill ? 'kill' : 'hit', e.power, e.pos); this.startle(e.pos, 0.6); this.fx.sparks(e.pos, e.power); this.rig.impulse(0.15 + e.power * 0.3); D.feat('hit'); break;
+      case 'slam': cue('slam', 1, e.pos); this.startle(e.pos, 1); this.fx.dust(e.pos, 1, 2.6); this.rig.impulse(Math.max(0, 0.9 - e.pos.distanceTo(p.pos) * 0.05)); break; case 'shot': cue('shot'); break; case 'windup': cue('windup', 1, e.enemy.pos); break;
       case 'line': cue('attach', 0.7); this.hero.shoot(p, e.at); break;
       case 'webHit': this.cueWeb(e.on === 'enemy' || e.on === 'goal' ? 'hit' : 'stick'); cue('tether', 0.5, e.pos); this.fx.web(e.pos); D.feat('shoot'); break; case 'webMiss': this.cueWeb(e.why === 'none' ? 'miss' : e.why); break;
       case 'tether': cue('tether'); this.hero.shoot(p, this.combat.tether?.to.pos ?? p.pos); D.feat('tether'); break; case 'tetherMiss': cue('deny'); this.onNotice?.({ kind: 'deny', text: 'No target to tether' }); break; case 'capture': cue('capture', 1, e.pos); D.save.stats.captured++; break; case 'defeat': D.feat('defeat'); break;

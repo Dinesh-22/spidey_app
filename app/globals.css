@@ -29,7 +29,8 @@ h1,h2,h3,.banner b,.combo,.spd,.obj b {
   font-family:var(--text); font-weight:900; font-style:italic; text-transform:uppercase;
   line-height:1; margin:0; letter-spacing:-.035em; text-wrap:balance;
 }
-h1 { font-size:clamp(2rem,7vh,4rem); }
+h1 { font-size:clamp(1.7rem,min(7vh,10.5vw),4rem); }
+.sheet h1 { display:flex; align-items:baseline; }
 h2 { font-size:1.7rem; }
 h3 { font-size:1.15rem; }
 .sheet h1::before,.mapv h1::before,.photo h2::before {

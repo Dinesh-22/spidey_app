@@ -34,5 +34,10 @@ export const clothing = /* glsl */ `
       if (abs(y-1.631) < .003 && x < .023) c *= vec3(.65,.36,.36);
     }
   }
+  if (vI > .5) {
+    vec3 hairCol = mix(vec3(.012,.009,.008),vec3(.34,.19,.065),pow(hs(5.),3.));
+    c = vI < 1.5 ? pal(hs(11.))*1.1 : vI < 2.5 ? mix(vec3(.12,.06,.03),vec3(.03),step(.5,hs(12.))) : vI < 3.5 ? pal(hs(13.)) : vI < 5.5 ? hairCol : vI < 6.5 ? vec3(.012) : mix(vec3(.55,.48,.38),vec3(.62),step(.6,hs(14.)));
+    if (vI < 1.5 && abs(y-1.33) < .004) c *= .4;
+  }
   diffuseColor.rgb = c;
 `;
