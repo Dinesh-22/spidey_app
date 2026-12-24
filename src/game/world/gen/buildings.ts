@@ -83,6 +83,11 @@ export type PropPoint = [x: number, y: number | null, z: number, yaw: number, sc
 export type PropBag = Record<string, PropPoint[]>;
 export type SocketPoint = [x: number, y: number, z: number, yaw: number, kind: number];
 const RADIUS: Record<string, number> = { watertower: 2.6, bulkhead: 2.4, hvac: 1.8, duct: 2 }, KIT = ['hvac', 'hvac', 'vent', 'vent', 'duct', 'antenna', 'skylight'];
+/** Collision-free roof clutter, drawn from its own generator so the established layout and its colliders never move. */
+const CLUTTER = ['fan', 'fan', 'pipes', 'vent', 'hatch', 'pipes', 'antenna'], SPARE: Record<string, number> = { fan: 0.9, pipes: 2.1, hatch: 1 };
+/** The facade shader's hash, so geometry can line up with the windows and shop bays it paints. */
+const fr = (v: number) => v - Math.floor(v);
+export function h21(a: number, b: number) { let x = fr(a * 0.1031), y = fr(b * 0.1031), z = x; const d = x * (y + 33.33) + y * (z + 33.33) + z * (x + 33.33); x += d; y += d; z += d; return fr((x + y) * z); }
 const triangulate = (p: Line) => Earcut.triangulate(p as unknown as number[], []);
 
 /** Full-detail building. `covered` tells whether a neighbour hides the wall at a point. Returns the walls for signage. */
@@ -117,6 +122,7 @@ export function emitBuilding(b: Building, M: Mesh, { style, tint, rng: r }: Styl
     }
   }
   if (style === Style.Brick && b.h > 11 && b.h < 27 && front && r.next() < 0.55) for (let f = 0, n = Math.floor((front.top - b.gz - 4.4) / 3.3); f < n; f++) (props.fireescape ??= []).push([(front.ax + front.bx) / 2, b.gz + 4.4 + f * 3.3, (front.az + front.bz) / 2, Math.atan2(front.nx, front.nz), 1]);
+  dress(b, walls, style, look.seed, covered, props);
   if (longest) for (const q of b.roofs) rooftop(b, q.p, q.y, q.area, style, Math.atan2(longest.nx, longest.nz), r, props);
   return walls;
 }
@@ -135,6 +141,34 @@ function rooftop(b: Building, p: Line, y: number, area: number, style: Style, ya
     // A taller tier may stand on this roof polygon.
     if (b.roofs.some((q) => q.y > y + 0.2 && contains(q.p, x, z))) continue;
     used.push([x, z, rad]); (props[w] ??= []).push([x, y, z, yaw, r.range(0.85, 1.2)]); break;
+  }
+  const e = new Rng((b.seed ^ 0x51f1) + p.length + Math.round(y * 8));
+  for (let i = Math.floor(Math.min(1 + area / 110, 10)); i > 0; i--) {
+    const w = CLUTTER[e.int(CLUTTER.length)], rad = SPARE[w] ?? 0.8;
+    for (let k = 0; k < 5; k++) {
+      const x = e.range(x0, x1), z = e.range(z0, z1), turn = e.next() < 0.5 ? 0 : Math.PI / 2, scale = e.range(0.8, 1.25);
+      if (used.some((q) => Math.hypot(x - q[0], z - q[1]) <= rad + q[2]) || !contains(p, x, z) || edgeDistance(p, x, z) < rad + 0.5 || b.roofs.some((q) => q.y > y + 0.2 && contains(q.p, x, z))) continue;
+      used.push([x, z, rad]); (props[w] ??= []).push([x, y, z, yaw + turn, scale]); break;
+    }
+  }
+}
+
+/** Awnings over shop bays and balconies on some apartment blocks. Sizes repeat the facade shader's own layout rules. */
+function dress(b: Building, walls: Wall[], style: Style, seed: number, covered: (x: number, z: number, top: number, b: Building) => boolean, props: PropBag) {
+  const e = new Rng(b.seed ^ 0x2a65), glass = style === Style.Glass || style === Style.Steel, gf = glass ? 5.2 : b.h > 20 ? 4.9 : 4.1, shops = style !== Style.Siding && b.h > 13.2, homes = (style === Style.HighBrick || style === Style.Concrete) && b.h > 24 && b.h < 110 && e.next() < 0.3;
+  const bay = style === Style.HighBrick ? 2.7 + h21(seed, 1.7) : 3 + 1.4 * h21(seed, 1.7), fh = style === Style.HighBrick ? 3.05 : 3.4;
+  for (const w of walls) {
+    if (w.lo > b.gz + 0.6 || w.run < 4) continue;
+    if (covered((w.ax + w.bx) / 2 + w.nx * 0.9, (w.az + w.bz) / 2 + w.nz * 0.9, w.top, b)) continue;
+    const yaw = Math.atan2(w.nx, w.nz), on = (u: number): [number, number] => { const f = (u - w.u0) / w.len; return [w.ax + (w.bx - w.ax) * f, w.az + (w.bz - w.az) * f]; }, held = (u: number, half: number) => u - half > w.u0 + 0.1 && u + half < w.u0 + w.len - 0.1;
+    if (shops) {
+      const bw = Math.min(9, Math.max(1.6, w.run / Math.max(Math.floor(w.run / 5.2), 1)));
+      for (let i = 0; i < Math.floor(w.run / bw + 1e-6); i++) { const u = (i + 0.5) * bw; if (h21(Math.floor(i / 2) + 11, seed) < 0.62 || bw < 3.6 || !held(u, bw / 2 - 0.3)) continue; const [x, z] = on(u), cloth = Math.floor(h21(Math.floor(i / 2) + 47, seed) * 7); // Whole turns carry the cloth colour.
+        (props.awning ??= []).push([x, b.gz + gf * 0.665, z, yaw + cloth * 2 * Math.PI, (bw - 0.5) / 4.5]); }
+    }
+    if (!homes || w.run < 11) continue;
+    const bays = Math.max(Math.floor((w.run - 0.7) / bay), 1), bw = Math.min(bay, w.run / bays), x0 = (w.run - bays * bw) / 2;
+    for (let i = 1; i < bays - 1; i += 3) { const u = x0 + (i + 0.5) * bw; if (!held(u, 1.4)) continue; const [x, z] = on(u); for (let y = b.gz + gf + fh, n = 0; y < w.top - fh && n < 30; y += fh, n++) (props.balcony ??= []).push([x, y, z, yaw, 1]); }
   }
 }
 

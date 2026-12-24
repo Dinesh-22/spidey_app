@@ -17,7 +17,7 @@ export class TileView implements TileSink {
     this.paint.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aKind;varying float vK;varying vec2 vP;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvK=aKind;vP=(modelMatrix*vec4(position,1.)).xz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vK;varying vec2 vP;float hh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}float hn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}')
-        .replace('#include <color_fragment>', 'vec3 wc=vK>.5&&vK<1.5?vec3(.62,.42,.06):vec3(.62,.62,.6);float wear=smoothstep(.52,.86,hn(vP*2.3)*.6+hn(vP*11.)*.4);diffuseColor.rgb=mix(wc*(.78+.22*hn(vP*5.)),vec3(.09),wear*.7);'); addLampLight(s);
+        .replace('#include <color_fragment>', 'vec3 wc=vK>2.5?vec3(.045,.17,.085):vK>.5&&vK<1.5?vec3(.60,.38,.05):vec3(.56,.56,.54);float wear=smoothstep(.52,.86,hn(vP*2.3)*.6+hn(vP*11.)*.4);diffuseColor.rgb=mix(wc*(.78+.22*hn(vP*5.)),vec3(.045),wear*.7);'); addLampLight(s);
     };
   }
 
