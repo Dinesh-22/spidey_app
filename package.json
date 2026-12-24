@@ -1,0 +1,36 @@
+{
+  "name": "spidey_app",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "test:perf": "node tests/e2e/endurance.mjs",
+    "play": "./tools/play.sh",
+    "preview": "./tools/rebuild.sh",
+    "world:build": "cd tools/world-build && . .venv/bin/activate && python osm.py && python gml.py && python prep.py && python routes.py && python tiles.py manhattan 012 && python map.py manhattan"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "playwright": "^1.66.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

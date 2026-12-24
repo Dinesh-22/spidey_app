@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+.env*
+# 15 GB of raw GIS inputs, and the generated tiles (rebuild with `npm run world:build`)
+data/
+public/world/
+test-results/
+tools/world-build/.venv/
+tools/world-build/.cache/
+__pycache__/
+*.pyc
+.next-build.log
