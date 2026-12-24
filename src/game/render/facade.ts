@@ -1,7 +1,7 @@
 import { InterleavedBuffer, InterleavedBufferAttribute, MeshStandardMaterial, type BufferGeometry } from 'three';
 import { SKY_GLSL, shared } from './env';
 
-/** Binds the 24-byte baked vertex (tools/world-build/buildings.py) as one shared int16 buffer. */
+/** Binds the 24-byte vertex (world/gen/mesh.ts) as one shared int16 buffer. */
 export function bindBuildingAttributes(g: BufferGeometry, vert: ArrayBuffer) {
   const b = new InterleavedBuffer(new Int16Array(vert), 12);
   g.setAttribute('position', new InterleavedBufferAttribute(b, 3, 0)); g.setAttribute('aU', new InterleavedBufferAttribute(b, 1, 3)); g.setAttribute('aDim', new InterleavedBufferAttribute(b, 4, 4)); g.setAttribute('aBytes', new InterleavedBufferAttribute(b, 4, 8));

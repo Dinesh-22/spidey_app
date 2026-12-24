@@ -1,4 +1,5 @@
 'use client';
+import { disposeMap } from './mapTiles';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Game, type Notice } from '@/game/runtime/game';
 import { START } from '@/game/missions/data';
@@ -26,7 +27,7 @@ export default function GameApp() {
     if (!webgl2()) { queueMicrotask(() => fail('This browser or graphics driver does not provide WebGL 2. Try a current version of Chrome, Edge or Firefox with hardware acceleration on.')); } else Game.create(c, first.current).then(async (x) => {
       if (dead) return x.dispose(); g = x; if (x.integrated && !hasSavedSettings()) { const s: Settings = { ...first.current, graphics: { preset: 'low', ...PRESETS.low } }; first.current = s; setSettingsState(s); x.apply(s); } x.spawn(START.x, 18.5, START.z, START.yaw); await x.load((v) => !dead && setK(v)); if (dead) return; (window as unknown as { game: Game }).game = x; setGame(x); x.setMenuCam(true); x.start(); setPhase('menu');
     }).catch((e: unknown) => { console.error(e); fail(e instanceof Error ? e.message : 'The city could not be loaded.'); });
-    return () => { dead = true; c.removeEventListener('webglcontextlost', lost); g?.dispose(); };
+    return () => { dead = true; c.removeEventListener('webglcontextlost', lost); g?.dispose(); disposeMap(); };
   }, [setPhase]);
 
   useEffect(() => {

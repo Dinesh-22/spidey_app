@@ -25,7 +25,7 @@ describe('input buffer', () => {
   it('defaults have no conflicts and cover every action', () => { expect(conflicts(DEFAULT_BINDINGS).size).toBe(0); for (const a of ACTIONS) expect(DEFAULT_BINDINGS[a].length).toBeGreaterThan(0); expect(makeFrame(['jump']).held('jump')).toBe(true); });
 });
 describe('geography', () => {
-  // Reference values from pyproj 4326 -> 2263, tools/world-build/common.py.
+  // Reference values from pyproj 4326 -> 2263.
   it.each([[-73.9855, 40.758, 0, 0], [-74.0445, 40.6892, -4985.95, 7639.27], [-73.7781, 40.6413, 17546.05, 12935.62], [-73.9654, 40.7829, 1696.19, -2765.6], [-74.1502, 40.5795, -13941.55, 19811.18]])('matches pyproj at %f, %f', (lon, lat, x, z) => { const w = lonLatToWorld(lon, lat); expect(Math.abs(w.x - x)).toBeLessThan(0.05); expect(Math.abs(w.z - z)).toBeLessThan(0.05); const g = worldToLonLat(w.x, w.z); expect(g.lon).toBeCloseTo(lon, 7); expect(g.lat).toBeCloseTo(lat, 7); });
 });
 describe('persistence', () => {

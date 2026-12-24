@@ -12,7 +12,9 @@ const plane = (lon: number, lat: number): [number, number] => {
   return [FE + r * Math.sin(th), R0 - r * Math.cos(th)];
 };
 export const ORIGIN = { lon: -73.9855, lat: 40.758 } as const;
-const [E0, N0] = plane(ORIGIN.lon, ORIGIN.lat);
+/** World origin on the projected plane, metres. */
+export const [E0, N0] = plane(ORIGIN.lon, ORIGIN.lat);
+export const FEET = FT;
 
 export function lonLatToWorld(lon: number, lat: number): { x: number; z: number } {
   const [e, n] = plane(lon, lat);

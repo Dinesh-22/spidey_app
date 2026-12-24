@@ -1,9 +1,11 @@
-/** Deterministic synthetic district in the real tile format, plus access to baked tiles when present. */
+/** Deterministic synthetic district in the real tile format, plus real tiles generated from the packed city. */
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { Vector3 } from 'three';
 import { initPhysics, PhysicsWorld } from '@/game/physics/physics';
-import { decodeTile, Q, STRIDE, Y_OFF, type TileData } from '@/game/world/format';
+import { Q, STRIDE, Y_OFF, type TileData } from '@/game/world/format';
+import { decodePack, readSource, type Source } from '@/game/world/gen/pack';
+import { detailTile } from '@/game/world/gen/tile';
 import { WorldStore } from '@/game/world/store';
 import { Player, type CameraIntent } from '@/game/character/player';
 import { makeFrame, type InputFrame } from '@/game/input/buffer';
@@ -24,7 +26,7 @@ export function boxTile(tx: number, tz: number, boxes: Box[], ground = 0): TileD
   const vert = new ArrayBuffer((P.length / 3) * STRIDE), v = new Int16Array(vert);
   for (let i = 0; i < P.length / 3; i++) { v[i * 12] = Math.round((P[i * 3] - cx) * Q); v[i * 12 + 1] = Math.round((P[i * 3 + 1] - Y_OFF) * Q); v[i * 12 + 2] = Math.round((P[i * 3 + 2] - cz) * Q); }
   return {
-    head: { v: 1, lod: 0, tx, tz, size, grid: 32, clamp: 8, u32: false, top: 60, chunks: I.length ? [[0, I.length]] : [], props: {}, edges: [], blobs: {} },
+    head: { v: 1, lod: 0, tx, tz, size, grid: 32, clamp: 8, u32: false, top: 60, chunks: I.length ? [[0, I.length]] : [], props: {}, edges: [] },
     cx, cz, vert, idx: new Uint16Array(I), height: new Float32Array(33 * 33).fill(ground), ground: new Uint8Array(), cls: new Uint8Array(4096), mark: new Int16Array(), prop: new Float32Array(), sock: new Int16Array(S), epts: new Float32Array(),
   };
 }
@@ -60,9 +62,10 @@ export async function rig(tiles: TileData[], spawn: Vector3, yaw = 0) {
 export const avenue = (spawn: Vector3, yaw = 0, r = 4) => {
   const t: TileData[] = []; for (let x = -2; x < 2; x++) for (let z = -r; z < r; z++) t.push(boxTile(x, z, avenueBoxes(x, z))); return rig(t, spawn, yaw);
 };
-const path = (x: number, z: number) => `public/world/0/${x}_${z}.bin`;
-export const hasWorld = existsSync(path(0, 0));
-export function realTile(x: number, z: number): TileData | null {
-  if (!existsSync(path(x, z))) return null; const b = gunzipSync(readFileSync(path(x, z))); return decodeTile(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
+const sources = new Map<string, Source | undefined>();
+export function source(kind: 'c' | 's', x: number, z: number): Source | undefined {
+  const f = `public/city/${kind}/${x}_${z}.bin`; if (!sources.has(f)) sources.set(f, existsSync(f) ? readSource(decodePack(gunzipSync(readFileSync(f)))) : undefined); return sources.get(f);
 }
+/** A real New York tile, generated exactly as the game's workers do it. */
+export const realTile = (x: number, z: number): TileData => detailTile(x, z, (a, b) => source('c', a, b));
 export const energy = (p: Player, g: number) => 0.5 * p.vel.lengthSq() + g * p.pos.y;

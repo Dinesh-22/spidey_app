@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { hasWorld, realTile, rig } from './city';
+import { realTile, rig } from './city';
 
 /** Baked buildings have thin parapets that the synthetic avenue lacks. These cases run on the real tiles. */
-describe.skipIf(!hasWorld)('recovery beside water', () => {
+describe('recovery beside water', () => {
   it('finds dry land instead of looping when the safe spot is over a lake', async () => {
-    const tiles = []; for (let x = 2; x < 6; x++) for (let z = -10; z < -5; z++) { const t = realTile(x, z); if (t) tiles.push(t); }
+    const tiles = []; for (let x = 2; x < 6; x++) for (let z = -10; z < -5; z++) { tiles.push(realTile(x, z)); }
     const g = await rig(tiles, new Vector3(1012, 40, -1836)), p = g.player; let n = 0, was = ''; expect(g.world.surface(1012, -1836)).toBe(3);
     for (let i = 0; i < 900; i++) { g.step([], 0, 0, 1); if (p.state === 'recover' && was !== 'recover') n++; was = p.state; }
     expect(n).toBeGreaterThan(0); expect(n).toBeLessThanOrEqual(2); expect(p.grounded).toBe(true); expect(g.world.surface(p.pos.x, p.pos.z)).not.toBe(3);
   });
 });
-describe.skipIf(!hasWorld)('roof edges on baked geometry', () => {
-  const load = async () => { const g = await rig([realTile(-1, 0)!, realTile(-1, 1)!, realTile(0, 0)!, realTile(0, 1)!], new Vector3(-150, 60, 250)); const edges: { pos: Vector3; normal: Vector3 }[] = []; g.world.sockets(new Vector3(-128, 40, 256), 150, (t, i) => { const s = g.world.socket(t, i); if (s.edge && s.pos.y > 25 && s.pos.y < 110) edges.push(s); }); return { g, edges: edges.filter((_, i) => i % Math.ceil(edges.length / 40) === 0) }; };
+describe('roof edges on real geometry', () => {
+  const load = async () => { const g = await rig([realTile(-1, 0), realTile(-1, 1), realTile(0, 0), realTile(0, 1)], new Vector3(-150, 60, 250)); const edges: { pos: Vector3; normal: Vector3 }[] = []; g.world.sockets(new Vector3(-128, 40, 256), 150, (t, i) => { const s = g.world.socket(t, i); if (s.edge && s.pos.y > 25 && s.pos.y < 110) edges.push(s); }); return { g, edges: edges.filter((_, i) => i % Math.ceil(edges.length / 40) === 0) }; };
   const room = (g: Awaited<ReturnType<typeof load>>['g'], p: Vector3, d: Vector3) => g.phys.clear(p, p.clone().add(d), 0) && !g.phys.overlaps(p);
   it('most ledges can be zipped to and perched on', async () => {
     const { g, edges } = await load(); let tried = 0, ok = 0; const { player: p } = g;

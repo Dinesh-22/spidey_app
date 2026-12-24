@@ -1,4 +1,4 @@
-/** Decoder for the baked 'HTL1' tile container (see tools/world-build/tiles.py). */
+/** In-memory layout of one generated city tile, shared by the generator, collision and rendering. */
 export const Q = 64, Y_OFF = 200, Y_BASE = 64, STRIDE = 24;
 export const PROP_STRIDE = 5;
 
@@ -8,7 +8,6 @@ export interface TileHeader {
   v: number; lod: number; tx: number; tz: number; size: number; grid: number; clamp: number; u32: boolean; top: number;
   q?: number; chunks?: [number, number][]; ranges?: [number, number][];
   props?: Record<string, [number, number]>; edges?: Edge[]; names?: [string, number, number, number][];
-  blobs: Record<string, [number, number]>;
 }
 
 export interface TileData {
@@ -17,28 +16,6 @@ export interface TileData {
   cls?: Uint8Array; mark?: Int16Array; prop?: Float32Array; sock?: Int16Array; sign?: Float32Array; epts?: Float32Array; tree?: Float32Array;
   /** Precomputed collider pieces: terrain first, then building chunks. */
   solid?: { v: Float32Array; i: Uint32Array }[];
-}
-
-export async function gunzip(buf: ArrayBuffer): Promise<ArrayBuffer> {
-  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-}
-
-export function decodeTile(buf: ArrayBuffer): TileData {
-  const dv = new DataView(buf);
-  if (dv.getUint32(0, false) !== 0x48544c31) throw new Error('bad tile magic');
-  const n = dv.getUint32(4, true), base = 8 + n;
-  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n))) as TileHeader;
-  const cut = (k: string) => { const b = head.blobs[k]; return b ? buf.slice(base + b[0], base + b[0] + b[1]) : undefined; };
-  const f32 = (k: string) => { const b = cut(k); return b && new Float32Array(b); };
-  const i16 = (k: string) => { const b = cut(k); return b && new Int16Array(b); };
-  const u8 = (k: string) => { const b = cut(k); return b && new Uint8Array(b); };
-  const idx = cut('idx')!;
-  return {
-    head, cx: (head.tx + 0.5) * head.size, cz: (head.tz + 0.5) * head.size,
-    vert: cut('vert')!, idx: head.u32 ? new Uint32Array(idx) : new Uint16Array(idx),
-    height: f32('height')!, ground: u8('ground')!, cls: u8('cls'), mark: i16('mark'), prop: f32('prop'),
-    sock: i16('sock'), sign: f32('sign'), epts: f32('epts'), tree: f32('tree'),
-  };
 }
 
 /** Welded float vertices + indices for one collider chunk, in tile-centre space (y absolute). */

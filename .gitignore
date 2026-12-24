@@ -4,8 +4,11 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 .env*
-# 15 GB of raw GIS inputs, and the generated tiles (rebuild with `npm run world:build`)
+# 15 GB of raw GIS inputs and the packer's working files. The packed city in public/city is committed.
 data/
+tools/city-pack/.cache/
+public/city.next/
+# Left over from the retired Python build; safe to delete
 public/world/
 test-results/
 tools/world-build/.venv/
@@ -13,3 +16,4 @@ tools/world-build/.cache/
 __pycache__/
 *.pyc
 .next-build.log
+.vercel/

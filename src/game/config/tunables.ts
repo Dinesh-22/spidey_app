@@ -47,5 +47,6 @@ export const PLAYER = { health: 100, regenDelay: 5, regen: 9 } as const;
 
 export const STREAM = {
   near: 760, nearOut: 900, mid: 4200, midOut: 4700, collide: 230, collideOut: 330,
-  concurrent: 6, prefetchSeconds: 5, rebase: 1536, colliderBudgetMs: 2.2,
+  /** Tile workers: cores minus two, within these limits. Each keeps this many jobs in hand so downloads overlap generation. */
+  minWorkers: 2, maxWorkers: 6, perWorker: 2, prefetchSeconds: 5, rebase: 1536, colliderBudgetMs: 2.2,
 } as const;
