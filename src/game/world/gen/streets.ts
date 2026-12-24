@@ -1,4 +1,5 @@
 import { gridHeight, Q, Y_OFF, type Edge } from '../format';
+import { SIGNAL } from '../roads';
 import type { PropBag } from './buildings';
 import { terrainAt, type Line, type Source, type Way } from './pack';
 import type { Rng } from './rng';
@@ -41,7 +42,7 @@ export function streets(src: Source, tx: number, tz: number, r: Rng, H: Float32A
       if (end || !e.oneway) {
         const q = e.oneway ? 0 : -w / 4; quad(c.x + c.tx * 2.6 + sx * q, c.z + c.tz * 2.6 + sz * q, sx, sz, e.oneway ? w / 2 : w / 4, 0.22, 2);
         // Signal mast on the far-right corner, facing the approach.
-        if (w > 8) { const x = c.x - c.tx * 0.2 - sx * (w / 2 + 0.9), z = c.z - c.tz * 0.2 - sz * (w / 2 + 0.9); if (free(x, z, 0.3)) put('signal', x, z, Math.atan2(c.tx, c.tz), w); }
+        if (w > 8) { const x = c.x - c.tx * 0.2 - sx * (w / 2 + 0.9), z = c.z - c.tz * 0.2 - sz * (w / 2 + 0.9); if (free(x, z, 0.3)) put('signal', x, z, Math.atan2(c.tx, c.tz), SIGNAL.code(end ? e.n1 : e.n0, c.tx, c.tz)); }
       }
     }
     along(p, 28, a + 5, L - b - 2).forEach((c, j) => { const k = j % 2 ? 1 : -1, sx = -c.tz * k, sz = c.tx * k, x = c.x + sx * (w / 2 + 0.7), z = c.z + sz * (w / 2 + 0.7); if (free(x, z, 0.4)) put('lamp', x, z, Math.atan2(-sx, -sz), 1); });
