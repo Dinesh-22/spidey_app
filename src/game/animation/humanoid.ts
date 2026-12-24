@@ -1,3 +1,4 @@
+import { spiderFunctions, spiderSuit } from './spiderSuit';
 import { Bone, BufferAttribute, BufferGeometry, Color, MeshStandardMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3 } from 'three';
 import { addLampLight } from '../render/env';
 
@@ -15,7 +16,7 @@ export const HIP_HEIGHT = J.hips[1];
 /** Rounded cone: endpoints with radii, bone weight owner, and blend softness. */
 interface Prim { a: V; b: V; ra: number; rb: number; bone: BoneName; k: number }
 const mir = (p: V): V => [-p[0], p[1], p[2]];
-function bodyPrims(bulk: number): Prim[] {
+function bodyPrims(bulk: number, hero: boolean): Prim[] {
   const out: Prim[] = [], P = (a: V, b: V, ra: number, rb: number, bone: BoneName, k = 0.03) => out.push({ a, b, ra: ra * bulk, rb: rb * bulk, bone, k }), S = (a: V, b: V, ra: number, rb: number, bone: string, k = 0.025) => { P(a, b, ra, rb, (bone + 'R') as BoneName, k); P(mir(a), mir(b), ra, rb, (bone + 'L') as BoneName, k); };
   P([-0.055, 0.955, 0.005], [0.055, 0.955, 0.005], 0.112, 0.112, 'hips', 0.05); P([0, 1.0, 0], [0, 1.13, 0], 0.112, 0.103, 'spine', 0.05); P([-0.03, 1.1, 0], [0.03, 1.1, 0], 0.1, 0.1, 'spine', 0.05);
   P([-0.07, 1.285, 0.015], [0.07, 1.285, 0.015], 0.115, 0.115, 'chest', 0.06); P([-0.1, 1.385, 0.02], [0.1, 1.385, 0.02], 0.095, 0.095, 'chest', 0.05); P([-0.075, 1.36, -0.058], [0.075, 1.36, -0.058], 0.064, 0.064, 'chest', 0.035); // rib cage, shoulders, pecs
@@ -26,11 +27,20 @@ function bodyPrims(bulk: number): Prim[] {
   S([0.09, 0.91, 0.0], [0.1, 0.72, -0.008], 0.093, 0.077, 'leg', 0.04); S([0.1, 0.72, -0.008], [0.1, 0.52, -0.01], 0.075, 0.053, 'leg'); S([0.072, 0.93, 0.052], [0.08, 0.9, 0.058], 0.078, 0.072, 'leg', 0.05); S([0.118, 0.66, -0.03], [0.112, 0.58, -0.028], 0.042, 0.036, 'leg', 0.03);
   S([0.1, 0.5, -0.012], [0.1, 0.48, -0.012], 0.052, 0.05, 'shin'); S([0.1, 0.46, 0.0], [0.102, 0.12, 0.018], 0.049, 0.034, 'shin'); S([0.108, 0.4, 0.028], [0.106, 0.3, 0.028], 0.044, 0.034, 'shin', 0.03); S([0.09, 0.38, 0.026], [0.092, 0.31, 0.026], 0.038, 0.03, 'shin', 0.03);
   S([0.102, 0.075, 0.045], [0.105, 0.05, -0.09], 0.044, 0.04, 'foot', 0.03); S([0.105, 0.045, -0.09], [0.107, 0.036, -0.165], 0.041, 0.031, 'foot', 0.03); S([0.102, 0.13, 0.02], [0.102, 0.09, 0.02], 0.046, 0.05, 'foot', 0.03);
+  if (hero) {
+    // Paired pectorals, obliques and upper arms soften the transitions at the ribs and elbows.
+    for (const side of [-1, 1]) {
+      P([side*.045, 1.365, -.075], [side*.122, 1.39, -.041], .063, .057, 'chest', .026);
+      P([side*.084, 1.075, 0], [side*.115, 1.29, .008], .048, .066, 'spine', .043);
+    }
+    S([.26, 1.445, .008], [.411, 1.445, .01], .061, .045, 'arm', .028);
+    S([.107, .75, -.031], [.104, .59, -.032], .064, .04, 'leg', .03);
+  }
   return out;
 }
-function headPrims(): Prim[] {
+function headPrims(hero: boolean): Prim[] {
   const h = (a: V, b: V, ra: number, rb: number, k = 0.03): Prim => ({ a, b, ra, rb, bone: 'head', k });
-  return [h([0, 1.7, 0.012], [0, 1.715, 0.0], 0.094, 0.09, 0.04), h([0, 1.665, -0.03], [0, 1.62, -0.044], 0.066, 0.047, 0.04), h([-0.03, 1.625, -0.02], [0.03, 1.625, -0.02], 0.05, 0.05, 0.04), h([0, 1.69, -0.088], [0, 1.66, -0.096], 0.012, 0.013, 0.02), h([0, 1.76, -0.055], [0, 1.795, 0.04], 0.022, 0.02, 0.025), h([0, 1.555, 0.005], [0, 1.62, 0.01], 0.055, 0.058, 0.04)];
+  return [h([0, 1.7, 0.012], [0, 1.715, 0.0], 0.094, 0.09, 0.04), h([0, 1.665, -0.03], [0, 1.62, -0.044], 0.066, 0.047, 0.04), h([-0.03, 1.625, -0.02], [0.03, 1.625, -0.02], 0.05, 0.05, 0.04), h([0, 1.69, -0.088], [0, 1.66, -0.096], 0.012, 0.013, 0.02), hero ? h([0, 1.69, -.035], [0, 1.725, -.015], .069, .071, .025) : h([0, 1.76, -0.055], [0, 1.795, 0.04], 0.022, 0.02, 0.025), h([0, 1.555, 0.005], [0, 1.62, 0.01], 0.055, 0.058, 0.04)];
 }
 function handPrims(s: 1 | -1): Prim[] {
   const b = (s > 0 ? 'handR' : 'handL') as BoneName, p = (a: V, c: V, r: number, q: number, k = 0.012): Prim => ({ a: [a[0] * s, a[1], a[2]], b: [c[0] * s, c[1], c[2]], ra: r, rb: q, bone: b, k }), y = 1.445, out = [p([0.7, y, 0], [0.76, y, -0.002], 0.027, 0.026, 0.02), p([0.775, y, -0.022], [0.775, y, 0.022], 0.022, 0.021, 0.02)];
@@ -81,10 +91,10 @@ function skinWeights(x: number, y: number, z: number): [number, number][] {
 
 const cache = new Map<string, BufferGeometry>();
 /** `bulk` thickens the build; armour adds hard shells for adversaries. */
-export function humanoidGeometry(bulk = 1, detail = 1): BufferGeometry {
-  const key = `${bulk}/${detail}`, c = cache.get(key); if (c) return c;
-  const o: Buf = { pos: [], nor: [], idx: [], si: [], sw: [], bind: [] }; polygonise(bodyPrims(bulk), 0.0155 / detail, o, skinWeights); const only = (b: BoneName) => (): [number, number][] => [[BONES.indexOf(b), 1]];
-  polygonise(headPrims(), 0.0105 / detail, o, (_x, y) => { const k = Math.min(1, Math.max(0, (y - 1.56) / 0.05)); return [[BONES.indexOf('head'), k], [BONES.indexOf('neck'), 1 - k]]; }); polygonise(handPrims(1), 0.0062 / detail, o, only('handR')); polygonise(handPrims(-1), 0.0062 / detail, o, only('handL'));
+export function humanoidGeometry(bulk = 1, detail = 1, hero = false): BufferGeometry {
+  const key = `${bulk}/${detail}/${hero}`, c = cache.get(key); if (c) return c;
+  const o: Buf = { pos: [], nor: [], idx: [], si: [], sw: [], bind: [] }; polygonise(bodyPrims(bulk, hero), 0.0155 / detail, o, skinWeights); const only = (b: BoneName) => (): [number, number][] => [[BONES.indexOf(b), 1]];
+  polygonise(headPrims(hero), 0.0105 / detail, o, (_x, y) => { const k = Math.min(1, Math.max(0, (y - 1.56) / 0.05)); return [[BONES.indexOf('head'), k], [BONES.indexOf('neck'), 1 - k]]; }); polygonise(handPrims(1), 0.0062 / detail, o, only('handR')); polygonise(handPrims(-1), 0.0062 / detail, o, only('handL'));
   const g = new BufferGeometry(), pos = new Float32Array(o.pos); g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('aBind', new BufferAttribute(pos.slice(), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(o.nor), 3)); g.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(o.si), 4)); g.setAttribute('skinWeight', new BufferAttribute(new Float32Array(o.sw), 4)); g.setIndex(o.idx); cache.set(key, g); return g;
 }
 export function disposeHumanoids() { for (const g of cache.values()) g.dispose(); cache.clear(); }
@@ -99,23 +109,12 @@ export function suitMaterial(kind: SuitKind): MeshStandardMaterial & { userData:
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aBind;varying vec3 vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=aBind;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vB;uniform float uGlow,uFlash;float gR,gM;vec3 gE;float gH;
-      float ln(float d,float w){float a=fwidth(d);return 1.-smoothstep(w-a,w+a,abs(d));}float st(float e,float x){float a=fwidth(x)*.8+1e-4;return smoothstep(e-a,e+a,x);}`)
+      float ln(float d,float w){float a=max(.00001,fwidth(d));return 1.-smoothstep(w-a,w+a,abs(d));}float st(float e,float x){float a=fwidth(x)*.8+1e-4;return smoothstep(e-a,e+a,x);}
+      ${spiderFunctions}`)
       .replace('#include <color_fragment>', `vec3 b=vB;float ax=abs(b.x);vec3 base,acc,bone=${c('#d9d2c0')},glow=${c('#8ff0ff')};gE=vec3(0.);gM=0.;gR=.62;gH=0.;
       bool arm=ax>.2&&b.y>1.36&&b.y<1.54;float wv=sin(b.x*1500.)*sin(b.y*1500.)*.5+sin(b.z*1500.)*sin(b.y*1500.)*.5;wv*=1.-smoothstep(.0002,.0012,fwidth(b.y)+fwidth(b.x));
       #if KIND==0
-        /* Halyard rigger suit: deep teal shell, ivory yoke over the line shoulder, amber harness and bracers. */
-        base=${c('#0f3a3c')};acc=${c('#f0a21e')};gR=.34;gM=.38; /* satin performance fabric: broad highlights follow the body */ vec3 ink=${c('#0a1517')},ivory=${c('#e6dfcc')};vec3 c=base*(1.+.35*wv);bool torso=!arm&&b.y>.99&&b.y<1.56;
-        if(!arm){float side=st(.082,ax)*st(.56,b.y)*(1.-st(1.40,b.y));c=mix(c,ink,side*.9);} /* flex panels down the flanks */
-        if(torso){float edge=1.335-.36*b.x+.035*cos(b.x*14.);float yk=st(edge,b.y);c=mix(c,ivory*(1.+.12*wv),yk);gR=mix(gR,.5,yk);gM*=1.-yk;c=mix(c,ink,ln(b.y-edge,.006));c=mix(c,acc,ln(b.y-edge+.018,.007));
-          float rib=ln(fract((b.y-1.03)/.052)-.5,.035)*(1.-st(.075,ax))*(1.-st(1.25,b.y));c=mix(c,ink,rib*.7);}
-        if(torso&&b.z<0.){vec2 e=vec2(b.x,b.y-1.345);float bar=max(ln(e.y-.018-.25*abs(e.x),.0075)*(1.-st(.052,abs(e.x))),0.),post=ln(abs(e.x)-.013,.006)*(1.-st(.022,abs(e.y+.006))),foot=ln(e.y+.03,.006)*(1.-st(.030,abs(e.x)));float em=max(bar,max(post,foot));c=mix(c,ink,em);gR=mix(gR,.3,em);} /* cleat emblem */
-        if(torso&&b.z>0.){float sp=ln(ax-.03-.10*max(b.y-1.2,0.),.006)*(1.-st(1.40,b.y));c=mix(c,acc,sp);} /* twin back lines */
-        if(!arm){float w=ln(b.y-1.012,.019);c=mix(c,acc,w);float bk=w*ln(ax,.022)*(b.z<0.?1.:0.);c=mix(c,ivory,bk);gM=mix(gM,.8,bk);gR=mix(gR,.3,bk);float th=ln(b.y-.735+.5*(ax-.1),.012)*(b.x>0.?1.:0.);c=mix(c,acc,th);}
-        if(arm){float yk=b.x>0.?1.-st(.335,ax):1.-st(.225,ax);c=mix(c,ivory,yk);c=mix(c,acc,ln(ax-(b.x>0.?.345:.235),.008));float g=st(.515,ax)*(1.-st(.700,ax));c=mix(c,ink,g);float sp=ln(fract((ax-.515)/.0617+.12*sin(atan(b.z,b.y-1.445)))-.5,.17)*g;c=mix(c,acc,sp);gR=mix(gR,.4,g);gE+=glow*ln(ax-.692,.004)*uGlow*1.6;c=mix(c,ink*1.6,st(.715,ax));}
-        if(!arm&&b.y<.44){float top=.35+.05*cos(atan(b.z,ax-.1)+3.14);float bt=1.-st(top,b.y);c=mix(c,ink,bt);c=mix(c,acc,ln(b.y-top,.008));float sh=bt*(b.z<0.?1.:0.)*(1.-st(.022,abs(ax-.102)))*st(.12,b.y);c=mix(c,ivory,sh);c=mix(c,acc,1.-st(.030,b.y));gR=mix(gR,.45,bt);}
-        if(!arm&&b.y>.44&&b.y<.56&&b.z<-.02){float k=1.-st(.034,length(vec2(ax-.1,(b.y-.495)*.8)));c=mix(c,ivory*.8,k);gR=mix(gR,.4,k);}
-        if(b.y>1.555&&!arm){c=mix(base,ink,.35)*(1.+.3*wv);float f=-b.z;c=mix(c,ink,(1.-st(1.645,b.y))*st(.0,f));float vis=st(.012,f)*(1.-st(.021+.010*smoothstep(.01,.07,ax),abs(b.y-1.693-.22*max(ax-.02,0.))));float rim=st(.012,f)*(1.-st(.027+.010*smoothstep(.01,.07,ax),abs(b.y-1.693-.22*max(ax-.02,0.))));c=mix(c,acc,rim);c=mix(c,${c('#05080c')},vis);gR=mix(gR,.08,vis);gE+=glow*vis*(.5+.5*smoothstep(.0,.02,.02-abs(b.y-1.693)))*uGlow*.9;float cr=ln(ax-.028,.006)*st(1.73,b.y);c=mix(c,ivory,cr);}
-        base=c;
+        ${spiderSuit}
       #else
         base=KIND==1?${c('#3b3f38')}:KIND==2?${c('#4b2e2a')}:${c('#2b2f45')};acc=KIND==1?${c('#c9b23a')}:KIND==2?${c('#d9d4c8')}:${c('#c33bd6')};glow=KIND==1?${c('#ffd24a')}:KIND==2?${c('#ff5a36')}:${c('#e879ff')};vec3 c=base*(1.+.3*wv);
         float pl=arm?st(.23,ax)*(1.-st(.43,ax))+st(.5,ax)*(1.-st(.7,ax)):(b.y>1.17?1.-st(1.5,b.y):0.)+(b.y<.44?1.:0.)+(1.-st(.055,abs(b.y-.5)))*step(b.z,-.02);pl=clamp(pl,0.,1.);c=mix(c,vec3(.10,.105,.11),pl);gM=pl*.75;gR=mix(.8,.42,pl);
@@ -131,7 +130,7 @@ export class Humanoid {
   readonly mesh: SkinnedMesh; readonly bones = {} as Record<BoneName, Bone>; readonly skeleton: Skeleton;
   constructor(readonly material: MeshStandardMaterial, bulk = 1, detail = 1) {
     const list = BONES.map((n) => { const b = new Bone(); b.name = n; this.bones[n] = b; const p = PARENT[n]; b.position.set(...J[n]); if (p) { b.position.sub(new Vector3(...J[p])); this.bones[p].add(b); } return b; });
-    this.mesh = new SkinnedMesh(humanoidGeometry(bulk, detail), material); this.mesh.add(this.bones.hips); this.mesh.updateMatrixWorld(true); this.skeleton = new Skeleton(list); this.mesh.bind(this.skeleton); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
+    this.mesh = new SkinnedMesh(humanoidGeometry(bulk, detail, material.defines?.KIND === 0), material); this.mesh.add(this.bones.hips); this.mesh.updateMatrixWorld(true); this.skeleton = new Skeleton(list); this.mesh.bind(this.skeleton); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
   }
   dispose() { this.skeleton.dispose(); this.material.dispose(); }
 }

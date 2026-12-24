@@ -7,7 +7,7 @@ import { BODY, MOVE } from '../config/tunables';
 const UP = new Vector3(0, 1, 0), m4 = new Matrix4(), a = new Vector3(), b = new Vector3(), c = new Vector3(), d = new Vector3();
 const sat = (x: number) => Math.min(1, Math.max(0, x));
 
-/** Camera-facing strip used for lines and the pennant. */
+/** Camera-facing strip used for web lines. */
 export class Ribbon {
   readonly mesh: Mesh; private pos: Float32Array; private nor: Float32Array;
   constructor(readonly n: number, color: string, emissive: string, glow: number) {
@@ -24,17 +24,56 @@ export class Ribbon {
 /** Reflects simulation state; never writes to it. */
 export class HeroView {
   readonly root = new Group(); readonly body = new Humanoid(suitMaterial(0), 1, 1.15); readonly anim = new Animator(this.body); private facing = new Quaternion(); private want = new Quaternion(); private feet = new Vector3();
-  private line = new Ribbon(20, '#f1ead8', '#ff7a35', 0.35); private loose = new Ribbon(20, '#f1ead8', '#ff7a35', 0.2); private tail = new Ribbon(11, '#e6dfcc', '#f0a21e', 0.03); private pts = Array.from({ length: 20 }, () => new Vector3()); private loosePts = Array.from({ length: 20 }, () => new Vector3()); private looseT = 0; private hadRope = false; private hand = new Vector3(); private anchor = new Vector3();
-  private cloth = Array.from({ length: 11 }, () => ({ p: new Vector3(), q: new Vector3() })); private clothReady = false; private wing: Mesh; private wingOpen = 0; private landT = 9; private landHard = false; private spin = 0; private t = 0; private zipShot = 0; private snapNext = true;
+  private line = new Ribbon(20, '#f1ead8', '#b3cfea', 0.35); private loose = new Ribbon(20, '#f1ead8', '#b3cfea', 0.2); private pts = Array.from({ length: 20 }, () => new Vector3()); private loosePts = Array.from({ length: 20 }, () => new Vector3()); private looseT = 0; private hadRope = false; private hand = new Vector3(); private anchor = new Vector3();
+  private wing: Mesh; private wingOpen = 0; private landT = 9; private landHard = false; private spin = 0; private t = 0; private zipShot = 0; private snapNext = true;
   /** Combat overlay: strike index, normalised time and active point, or null. */
-  strike: { n: number; k: number; a: number } | null = null; throwT = 9; guard = 0; dodge = 0; /** Danger sense brightens the visor and cuffs. */ sense = 0; private brace = [0, 1].map(() => new Ribbon(2, '#f1ead8', '#ffb347', 0.35));
+  strike: { n: number; k: number; a: number } | null = null; throwT = 9; guard = 0; dodge = 0; /** Danger sense brightens the lenses and cuffs. */ sense = 0; private brace = [0, 1].map(() => new Ribbon(2, '#f1ead8', '#b3cfea', 0.35));
   constructor() {
-    this.root.add(...this.brace.map((r) => r.mesh), this.body.mesh, this.line.mesh, this.loose.mesh, this.tail.mesh); this.tail.mesh.visible = true; this.tail.mesh.castShadow = true;
+    this.root.add(...this.brace.map((r) => r.mesh), this.body.mesh, this.line.mesh, this.loose.mesh);
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(10 * 3), 3).setUsage(DynamicDrawUsage)); g.setAttribute('normal', new BufferAttribute(new Float32Array(10 * 3), 3).setUsage(DynamicDrawUsage)); g.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4, 5, 7, 6, 6, 7, 8, 7, 9, 8]);
-    this.wing = new Mesh(g, new MeshStandardMaterial({ color: '#d98f16', emissive: '#f0a21e', emissiveIntensity: 0.06, roughness: 0.7, side: DoubleSide })); this.wing.frustumCulled = false; this.wing.visible = false; this.wing.castShadow = true; this.root.add(this.wing);
+    this.wing = new Mesh(g, new MeshStandardMaterial({ color: '#d7e7ee', emissive: '#b3cfea', emissiveIntensity: 0.06, roughness: 0.7, side: DoubleSide })); this.wing.frustumCulled = false; this.wing.visible = false; this.wing.castShadow = true; this.root.add(this.wing);
   }
+  previewMove = 0;
+  selectMove(index: number) { this.previewMove = index; }
+  /** Pose the existing rig in camera space without moving the player or its collision capsule. */
+  preview(cam: PerspectiveCamera, time: number, dt: number) {
+    const pose = this.anim.target.reset(), portrait = cam.aspect <= 1;
+    const height = portrait ? Math.max(5.45, 2.2 / cam.aspect) : 2.76;
+    const distance = height / (2 * Math.tan(cam.fov * Math.PI / 360));
+    this.feet.set(portrait ? 0 : .22 * height * cam.aspect, (portrait ? .232 : -.07) * height - .98, -distance);
+    cam.localToWorld(this.feet);
+    this.facing.copy(cam.quaternion).multiply(this.want.setFromAxisAngle(UP, Math.PI - (portrait ? .32 : .65)));
+    const wave = Math.sin(time * 1.5);
+    if (this.previewMove === 0) {
+      pose.leg('R', 105, 126, 33, 18, 18);
+      pose.leg('L', -18, 38, 17, 30);
+      pose.arm('L', 12, 136 + wave * 3, 12);
+      pose.arm('R', -28, 35, 34);
+      pose.torso(25 + wave * 2, 14, 13);
+      pose.head(16, 12);
+    } else if (this.previewMove === 1) clips.zip(pose, time);
+    else {
+      clips.perch(pose, time);
+      pose.root.setFromAxisAngle(a.set(0, 0, 1), .8 + wave * .16);
+    }
+    this.anim.rate = 10;
+    this.anim.apply(this.feet, this.facing, dt);
+    this.body.mesh.visible = true;
+    this.wing.visible = this.loose.mesh.visible = false;
+    for (const r of this.brace) r.mesh.visible = false;
+    this.line.mesh.visible = this.previewMove !== 2;
+    if (this.line.mesh.visible) {
+      this.anim.handPos('L', this.hand);
+      this.anchor.set(this.previewMove ? -3 : 3.8, 4, -distance);
+      cam.localToWorld(this.anchor);
+      this.pts.forEach((v, i) => v.lerpVectors(this.hand, this.anchor, i / (this.pts.length - 1)));
+      this.line.set(this.pts, cam.position, () => .007);
+    }
+    return distance;
+  }
+
   onLand(power: number, hard: boolean) { if (power > 6) { this.landT = 0; this.landHard = hard; } }
-  snap() { this.snapNext = true; this.clothReady = false; }
+  snap() { this.snapNext = true; }
 
   private basis(up: Vector3, fwd: Vector3) { c.copy(fwd).addScaledVector(up, -fwd.dot(up)).normalize(); d.crossVectors(c, up).normalize(); m4.makeBasis(d, up, b.copy(c).negate()); return this.want.setFromRotationMatrix(m4); }
 
@@ -44,7 +83,7 @@ export class HeroView {
     const S: Side = p.rope ? (p.rope.hand > 0 ? 'R' : 'L') : 'R';
     switch (st) {
       case 'ground': case 'sprint': case 'land':
-        if (p.sling) { clips.charge(T, sat(p.sling.t), t); T.reach.R = p.sling.a.pos; T.reach.L = p.sling.b.pos; } else if (p.charge > 0.05) clips.charge(T, sat(p.charge / MOVE.chargeMax), t); else if (p.crouched) clips.crouch(T, p.gait, hs); else if (hs > 0.35) { clips.gait(T, p.gait, hs); rate = 26; } else if (this.guard > 0) clips.guard(T, t); else clips.idle(T, t);
+        if (p.sling) { clips.charge(T, sat(p.sling.t), t); T.reach.R = p.sling.a.pos; T.reach.L = p.sling.b.pos; } else if (p.charge > 0.05) clips.charge(T, sat(p.charge / MOVE.chargeMax), t); else if (p.crouched) clips.crouch(T, p.gait, hs); else if (hs > 0.35) { clips.gait(T, p.gait, hs); rate = 26; } else if (this.guard > 0) clips.guard(T, t); else clips.ready(T, t);
         if (this.landT < (this.landHard ? 0.5 : 0.24)) { const k = this.landT / (this.landHard ? 0.5 : 0.24); if (hs < 3 || this.landHard) clips.land(T, k, this.landHard); else T.hip.y -= 0.16 * (1 - k); rate = 24; } break;
       case 'slide': clips.slide(T); break;
       case 'jump': clips.rise(T, v.y, p.gait % 1 > 0.5 ? 1 : -1); break;
@@ -67,7 +106,7 @@ export class HeroView {
     if (this.snapNext) { this.facing.copy(this.want); this.snapNext = false; } else this.facing.slerp(this.want, 1 - Math.exp(-face * dt));
     this.anim.rate = rate; if (p.rope) T.reach[S] = p.rope.anchor; this.anim.apply(this.feet, this.facing, dt);
     this.body.mesh.visible = cam.position.distanceTo(pos) > 0.75;
-    (this.body.material as ReturnType<typeof suitMaterial>).userData.glow.value = 1 + this.sense * (2.2 + Math.sin(this.t * 24)); this.braces(p, cam); this.ropes(p, S, dt, cam); this.pennant(p, dt, cam); this.wings(st === 'glide', dt);
+    (this.body.material as ReturnType<typeof suitMaterial>).userData.glow.value = 1 + this.sense * (2.2 + Math.sin(this.t * 24)); this.braces(p, cam); this.ropes(p, S, dt, cam); this.wings(st === 'glide', dt);
   }
 
   private braces(p: Player, cam: PerspectiveCamera) {
@@ -85,21 +124,10 @@ export class HeroView {
     this.loose.mesh.visible = this.looseT > 0;
   }
 
-  /** Verlet strip: a signal pennant that trails from the collar. */
-  private pennant(p: Player, dt: number, cam: PerspectiveCamera) {
-    const n = this.cloth.length, seg = 0.066, root = this.body.bones.neck.localToWorld(a.set(0.03, -0.02, 0.075)).clone(), back = this.body.bones.chest.localToWorld(b.set(0.02, 0, 0.6)).clone().sub(this.body.bones.chest.getWorldPosition(new Vector3())).normalize(); const step = Math.min(dt, 1 / 30);
-    if (!this.clothReady) { this.cloth.forEach((k, i) => { k.p.copy(root).addScaledVector(back, i * seg * 0.3); k.p.y -= i * seg; k.q.copy(k.p); }); this.clothReady = true; }
-    for (let i = 1; i < n; i++) { const k = this.cloth[i], g = Math.sin(this.t * 9 + i * 0.9) * (0.6 + p.speed * 0.32); c.copy(k.p).sub(k.q).multiplyScalar(0.955); k.q.copy(k.p); k.p.add(c); k.p.y -= 9 * step * step; k.p.addScaledVector(p.vel, -1.9 * step * step * (1 + i * 0.05)); k.p.x += Math.cos(this.facingYaw(p)) * g * step * step * 2.4; k.p.z -= Math.sin(this.facingYaw(p)) * g * step * step * 2.4; k.p.y += g * step * step * 0.8; }
-    this.cloth[0].p.copy(root); this.cloth[0].q.copy(root); const ch = this.body.bones.chest.getWorldPosition(d).clone(), hip = this.body.bones.hips.getWorldPosition(new Vector3());
-    for (let it = 0; it < 5; it++) for (let i = 1; i < n; i++) { const x = this.cloth[i - 1].p, y = this.cloth[i].p; c.copy(y).sub(x); const l = c.length() || 1e-6, e = (l - seg) / l; if (i === 1) y.addScaledVector(c, -e); else { x.addScaledVector(c, e * 0.5); y.addScaledVector(c, -e * 0.5); } for (const [o, r] of [[ch, 0.19], [hip, 0.17]] as const) { c.copy(y).sub(o); const q = c.length(); if (q < r) y.addScaledVector(c, (r - q) / (q || 1)); } if (i === 1) this.cloth[0].p.copy(root); }
-    this.tail.set(this.cloth.map((k) => k.p), cam.position, (k) => 0.034 + 0.018 * Math.sin(k * 2.6)); this.tail.mesh.visible = this.body.mesh.visible;
-  }
-  private facingYaw(p: Player) { return p.yaw; }
-
   private wings(open: boolean, dt: number) {
     this.wingOpen += ((open ? 1 : 0) - this.wingOpen) * (1 - Math.exp(-9 * dt)); this.wing.visible = this.wingOpen > 0.04 && this.body.mesh.visible; if (!this.wing.visible) return; const pos = this.wing.geometry.attributes.position as BufferAttribute, B = this.body.bones, o = this.wingOpen; let i = 0;
     for (const [s, k] of [['R', 1], ['L', -1]] as const) { const q = [B[`fore${s}`].localToWorld(new Vector3(k * 0.24, 0, 0.02)), B[`arm${s}`].localToWorld(new Vector3(k * 0.06, -0.03, 0.03)), B[`shin${s}`].localToWorld(new Vector3(k * 0.02, -0.28, 0.03)), B.spine.localToWorld(new Vector3(k * 0.11, 0, 0.03)), B[`leg${s}`].localToWorld(new Vector3(k * 0.03, -0.1, 0.02))]; const mid = q[3]; [q[0], q[1], q[2], q[3], q[4]].forEach((x) => { x.lerp(mid, 1 - o); pos.setXYZ(i++, x.x, x.y, x.z); }); }
     pos.needsUpdate = true; this.wing.geometry.computeVertexNormals();
   }
-  dispose() { this.body.dispose(); for (const r of this.brace) r.dispose(); this.line.dispose(); this.loose.dispose(); this.tail.dispose(); this.wing.geometry.dispose(); (this.wing.material as MeshStandardMaterial).dispose(); }
+  dispose() { this.body.dispose(); for (const r of this.brace) r.dispose(); this.line.dispose(); this.loose.dispose(); this.wing.geometry.dispose(); (this.wing.material as MeshStandardMaterial).dispose(); }
 }

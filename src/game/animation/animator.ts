@@ -25,6 +25,16 @@ export class Pose {
 
 const S = Math.sin, C = Math.cos, TAU = Math.PI * 2, sat = (x: number) => Math.min(1, Math.max(0, x)), mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const clips = {
+  ready(p: Pose, t: number) {
+    const breath = S(t * 1.7);
+    p.torso(10 + breath, -12, 3);
+    p.head(6 - breath, 12 + S(t * .37) * 7);
+    p.leg('R', 24, 26, 12, -2, 14);
+    p.leg('L', -4, 13, 10, -17, 12);
+    p.arm('R', -9 + breath, 22, 32);
+    p.arm('L', -18 - breath, 26, 23);
+    p.hip.y = -.049 + breath * .003;
+  },
   idle(p: Pose, t: number) { const b = S(t * 1.7); p.torso(3 + b * 1.1, S(t * 0.5) * 2); p.head(2 - b, S(t * 0.37) * 9); p.leg('R', 7, 10, 7, -3, 12); p.leg('L', -5, 5, 6, 0, 8); p.arm('R', 3 + b, 13, 24); p.arm('L', -4 - b, 13, 20); p.hip.y = -0.012 + b * 0.003; },
   /** c: gait cycles, v: speed. Blends walk -> run -> sprint continuously. */
   gait(p: Pose, c: number, v: number) {

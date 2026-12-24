@@ -1,0 +1,78 @@
+.loading {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 48% 39%, #42132e, #101d39 32%, #040b1c 72%);
+  isolation: isolate;
+}
+.loading::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(#779edf33 1px, transparent 1.3px) 0 0 / 6px 6px;
+  mask-image: linear-gradient(145deg, #000, transparent 43%, #000);
+}
+.stage {
+  position: absolute;
+  width: min(65vw, 49vh);
+  aspect-ratio: 1;
+  top: 39%;
+  left: 50%;
+  translate: -50% -50%;
+  perspective: 720px;
+}
+.stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.web { overflow: visible; fill: none; stroke-width: 1; }
+.web path:first-child { opacity: .32; transition: stroke .45s; }
+.spark {
+  stroke: white;
+  stroke-width: 1.7;
+  stroke-dasharray: 4 96;
+  animation: shoot 3.4s ease-out infinite;
+}
+.mask {
+  transform: rotateY(var(--turn, 0deg)) rotateX(var(--tilt, 0deg));
+  transition: transform .28s ease-out;
+  filter: drop-shadow(0 16px 20px #020818a6);
+}
+.eyes { transform-origin: center; animation: squint 5.6s ease-in-out infinite; }
+.loading section {
+  position: absolute;
+  bottom: 7%; z-index: 1;
+  width: min(82vw, 44rem);
+  left: 50%;
+  translate: -50%;
+  text-shadow: 0 2px 10px var(--ink);
+}
+.loading::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0; pointer-events: none;
+  background: linear-gradient(transparent 52%, var(--ink) 90%);
+}
+.status { display: flex; align-items: end; justify-content: space-between; gap: 1rem; }
+.status h1, .status strong { font: italic 900 clamp(1.3rem, 4.9vmin, 2.65rem)/1 var(--text); letter-spacing: -.045em; }
+.status strong { font-variant-numeric: tabular-nums; }
+.status span { color: var(--rig); }
+.track { margin: 1rem 0; height: .48rem; background: #23304a; transform: skew(-24deg); }
+.track i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--primary), var(--rig) 96%, white);
+  transform-origin: left;
+  box-shadow: 0 0 14px #ff103779;
+}
+.loading p { min-height: 2.9em; color: var(--dim); margin: 0; font-size: clamp(.9rem, 2vmin, 1.05rem); }
+@keyframes shoot { from { stroke-dashoffset: 0; opacity: 0; } 12% { opacity: .85; } 65%, to { stroke-dashoffset: -100; opacity: 0; } }
+@keyframes squint { 0%, 44%, 52%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.58); } }
+@media (max-height: 520px) {
+  .stage { top: 30%; width: 43vh; }
+  .loading section { bottom: 3%; }
+  .track { margin: .6rem 0; }
+}
+.loading[data-calm=true] * { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .loading * { animation: none; transition: none; }
+  .mask { transform: none; }
+}

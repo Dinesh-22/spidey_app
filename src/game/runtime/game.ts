@@ -56,14 +56,34 @@ export class Game {
     this.pipe.scale = s.graphics.scale; this.tier = this.over = 0; this.quality(); this.audio.apply(s); this.hour = s.hour; this.dyn = 1; this.resize();
   }
   /** Slow establishing shot behind the main menu. */
-  private orbit() { const t = performance.now() / 1000 * 0.02, p = this.player.pos, c = this.rig.cam; c.position.set(p.x + 30 + Math.sin(t) * 26, p.y + 62 + Math.sin(t * 1.7) * 8, p.z + 60 + Math.cos(t) * 26); c.rotation.set(-0.1 + Math.sin(t * 1.3) * 0.04, -0.5 + Math.sin(t * 2) * 0.22, 0); c.updateMatrixWorld(); }
-  resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight; this.gl.setPixelRatio(1); this.gl.setSize(w, h, false); this.rig.cam.aspect = w / h; this.rig.cam.updateProjectionMatrix(); this.pipe.configure(this.gfx, w, h); }
+  private orbit() { const t = this.settings.access.reducedMotion ? 0 : Math.sin(this.time * .08) * .35, p = this.player.pos, c = this.rig.cam; c.position.set(p.x + 30 + Math.sin(t) * 26, p.y + 204 + Math.sin(t * 1.7) * 8, p.z + 60 + Math.cos(t) * 26); c.rotation.set(-0.235 + Math.sin(t * 1.3) * 0.04, -0.5 + Math.sin(t * 2) * 0.22, 0); c.updateMatrixWorld(); }
+  resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight; this.gl.setPixelRatio(1); this.gl.setSize(w, h, false); this.rig.cam.aspect = w / h; this.rig.cam.updateProjectionMatrix(); this.pipe.configure(this.gfx, w, h, this.menuCam ? Math.max(.95, this.pipe.scale) : this.pipe.scale); }
 
   spawn(x: number, y: number, z: number, yaw: number) { this.player.spawn(new Vector3(x, y, z), yaw); this.rig.snap(this.player.pos, yaw); this.hero.snap(); }
-  /** Streams around the player until it is safe to simulate. */
-  async load(progress: (k: number) => void) { while (!this.disposed) { this.streamer.update(this.player.pos, this.player.vel, 12); this.phys.step(); const k = this.streamer.readiness(this.player.pos); progress(k); if (k >= 0.999) break; await new Promise((r) => setTimeout(r, 16)); } this.phys.step(); if (this.disposed) return; await this.warm(); }
-  /** Fills every pool and compiles every program before play, so the first seconds do not hitch. */
-  private async warm() { EnemyView.prebuild(); for (let i = 0; i < 24; i++) this.props.update(this.player.pos, this.tiles.version, () => this.tiles.near()); this.env.bake(this.scene); await this.gl.compileAsync(this.scene, this.rig.cam); for (let i = 0; i < 3 && !this.disposed; i++) { this.render(0, 1 / 60); await new Promise((r) => setTimeout(r, 0)); } }
+  /** Reserve the last fifth for shader compilation and three warm-up frames. */
+  async load(progress: (k: number) => void) {
+    while (!this.disposed) {
+      this.streamer.update(this.player.pos, this.player.vel, 12);
+      this.phys.step();
+      const k = this.streamer.readiness(this.player.pos);
+      progress(.8 * k);
+      if (k >= .999) break;
+      await new Promise(resolve => setTimeout(resolve, 16));
+    }
+    if (this.disposed) return;
+    this.phys.step();
+    EnemyView.prebuild();
+    for (let i = 0; i < 24; i++) this.props.update(this.player.pos, this.tiles.version, () => this.tiles.near());
+    this.env.bake(this.scene);
+    await this.gl.compileAsync(this.scene, this.rig.cam);
+    if (this.disposed) return;
+    progress(.91);
+    for (let i = 1; i <= 3 && !this.disposed; i++) {
+      this.render(0, 1 / 60);
+      progress(.91 + .03 * i);
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+  }
 
   /** 'play' simulates; 'hold' keeps rendering a frozen world; 'photo' adds the free camera. */
   mode: 'play' | 'hold' | 'photo' = 'hold';
@@ -74,7 +94,12 @@ export class Game {
   }
   /** Photo-mode controls from the UI. Tilt in degrees; focus 0 disables depth of field. */
   setPhoto(o: { fov: number; roll: number; focus: number; look: number; hour?: number }) { const q = this.rig.photo, g = this.pipe.grade; if (!q) return; q.fov = o.fov; q.roll = (o.roll * Math.PI) / 180; g.uFocusOn.value = o.focus > 0 ? 1 : 0; g.uFocus.value = o.focus; g.uLook.value = o.look; if (o.hour !== undefined) this.env.set(o.hour, this.env.weather); }
-  setMenuCam(on: boolean) { this.menuCam = on; }
+  setMenuCam(on: boolean) {
+    if (this.menuCam === on) return;
+    this.menuCam = on;
+    this.pipe.grade.uFocusOn.value = on ? 1 : 0;
+    this.resize();
+  }
   /** Connects the interface. Returns a disconnect function; a newer connection is never torn down by an older one. */
   connect(h: { notice: NonNullable<Game['onNotice']>; action: NonNullable<Game['onAction']>; caption: (s: string) => void; lock: (l: boolean) => void; lockError: () => void }) {
     this.onNotice = h.notice; this.onAction = h.action; this.audio.captions = h.caption; this.devices.onLockChange = h.lock; this.devices.onLockError = h.lockError;
@@ -138,14 +163,19 @@ export class Game {
   private scaleResolution(dt: number) {
     const g = this.settings.graphics; if (!g.dynamic || (this.dynT += dt) < 1.5) return; this.dynT = 0; const gpu = this.tele.gpu ?? this.tele.summary().p50 * 0.8; if (!gpu) return;
     this.over = gpu > 14.5 ? this.over + 1 : 0; if (this.over >= 2 && this.tier < MAX_TIER) { this.over = 0; this.tier++; this.tele.gpu = null; this.quality(); this.resize(); return; }
-    let k = this.dyn; if (this.over && this.tier === MAX_TIER) k = Math.max(0.6, k - 0.1); else if (gpu < 9 && k < 1) k = Math.min(1, k + 0.1); if (Math.abs(k - this.dyn) > 0.01) { this.dyn = k; this.pipe.scale = g.scale * k; this.resize(); }
+    let k = this.dyn; if (this.over && this.tier === MAX_TIER) k = Math.max(Math.min(1, .6 / g.scale), k - 0.1); else if (gpu < 9 && k < 1) k = Math.min(1, k + 0.1); if (Math.abs(k - this.dyn) > 0.01) { this.dyn = k; this.pipe.scale = g.scale * k; this.resize(); }
   }
   /** Applies the effective graphics: the chosen settings minus whatever the governor has shed. */
   private quality() { const g = this.gfx = degrade(this.settings.graphics, this.tier); this.city.maxCars = Math.round(70 * g.crowd); this.city.maxWalkers = Math.round(190 * g.crowd); this.props.density = g.foliage; this.sun.configure(g.shadows, 420); }
   get integrated() { return isIntegrated(this.gpuName); }
   get resolutionScale() { return this.pipe.scale; }
   render(alpha: number, dt: number) {
-    const p = this.player, pos = this.rpos.lerpVectors(p.prev, p.pos, alpha), yaw = p.prevYaw + wrap(p.yaw - p.prevYaw) * alpha; this.rig.update(p, pos, dt, this.settings); if (this.menuCam) this.orbit(); this.hero.update(p, pos, yaw, dt, this.rig.cam); this.foes.update(this.combat, alpha, dt, this.rig.cam, this.hero.anim.handPos('R', this.handV)); this.markers.update(this.rig.photo || this.menuCam ? [] : this.director.markers, this.rig.cam); this.fx.update(dt, this.rig.cam, this.pipe.size.h, this.settings.weather === 'rain', p.vel);
+    const p = this.player, pos = this.rpos.lerpVectors(p.prev, p.pos, alpha), yaw = p.prevYaw + wrap(p.yaw - p.prevYaw) * alpha; this.rig.update(p, pos, dt, this.settings);
+    if (this.menuCam) {
+      this.orbit();
+      this.pipe.grade.uFocus.value = this.hero.preview(this.rig.cam, this.settings.access.reducedMotion ? 0 : this.time, this.settings.access.reducedMotion ? 1 : dt);
+    } else this.hero.update(p, pos, yaw, dt, this.rig.cam);
+    this.foes.update(this.combat, alpha, dt, this.rig.cam, this.hero.anim.handPos('R', this.handV)); this.markers.update(this.rig.photo || this.menuCam ? [] : this.director.markers, this.rig.cam); this.fx.update(dt, this.rig.cam, this.pipe.size.h, this.settings.weather === 'rain', p.vel);
     shared.uTime.value = this.time; shared.uStreet.value = this.store.ground(pos.x, pos.z) ?? shared.uStreet.value; shared.uFocus.value.copy(pos); this.env.bake(this.scene); this.scene.environmentIntensity = this.env.ambient; this.sun.set(shared.uSun.value, this.env.sunColor(this.col), this.env.sunIntensity); this.tiles.shadowRange(pos, 420); this.crowd.update(this.city, alpha, this.rig.cam.position); this.props.update(pos, this.tiles.version, () => this.tiles.near());
     const s = this.settings; this.pipe.grade.uSpeed.value = this.gfx.blur && !s.access.reducedMotion ? Math.max(0, Math.min(1, (p.speed - 24) / 30)) : 0; this.gl.info.reset(); this.tele.beginGpu(); this.pipe.render(this.scene, this.rig.cam, this.env.exposure); this.tele.endGpu();
   }

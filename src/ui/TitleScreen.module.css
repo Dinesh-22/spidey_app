@@ -1,0 +1,40 @@
+.title {
+  position:absolute; inset:0; overflow:auto; color:var(--bone);
+  background:linear-gradient(90deg,#040d1df7,#081428df 23%,#06132c00 61%),
+             linear-gradient(0deg,#020918f5,transparent 34%);
+}
+.title section { margin-left:7vw; min-height:100%; padding:5vh 0; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; }
+.city { display:flex; align-items:center; gap:1rem; text-transform:uppercase; font:bold .8rem var(--text); letter-spacing:.26em; }
+.city svg { color:var(--rig); }
+.title .logo {
+  font:normal 900 min(13vw,20vh)/.86 var(--text); text-transform:uppercase; letter-spacing:-.075em;
+  transform:skew(-12deg) rotate(-4deg) scaleX(.82); transform-origin:left bottom;
+  width:max-content; max-width:88vw; margin:4vh 0 6vh; padding:0; text-shadow:0 .025em 0 #8392ab,0 .05em 0 #091125;
+}
+
+.logo span { display:block; color:var(--rig); font-size:.63em; letter-spacing:-.052em; text-shadow:0 .045em 0 #850826; }
+.title nav { display:grid; gap:.28rem; width:min(32vw,22rem); }
+.title nav button { font-size:clamp(1rem,2.8vh,1.45rem); }
+.title nav button:first-child::after { content:'›';float:right; line-height:.78; font-size:1.3em; }
+.title small { font:500 .75rem var(--text); display:inline-block; text-transform:none; }
+.title aside {
+  position:absolute; bottom:5vh; left:72%; transform:translateX(-50%); width:min(46vw,27rem);
+  display:grid; grid-template-columns:3rem 1fr 3rem; align-items:center; text-align:center;
+  font-size:.88rem; text-shadow:0 1px 5px black;
+}
+.title strong { display:block; text-transform:uppercase; font:italic 900 1.4rem var(--text); margin-bottom:.4rem; }
+.title aside button { font-size:2rem; line-height:1.35; padding:0; }
+@media (max-aspect-ratio: 1/1) {
+  .title { display:flex; flex-direction:column; background:linear-gradient(0deg,#040a18 14%,#040a18dc 43%,transparent 70%); }
+  .title section { padding:38svh 0 1.4rem; min-height:0; flex:1 0 auto; margin:0 8vw; justify-content:flex-end; }
+  .title .logo { font-size:min(19vw,12vh); margin:2vh 0 3vh; }
+  .city { display:none; }
+  .title nav { width:100%; }
+  .title nav button { font-size:1rem; padding:.72em 1.1em; }
+  .title aside { position:static; transform:none; width:96%; margin:0 auto; padding-bottom:max(2rem,env(safe-area-inset-bottom)); }
+}
+@media (max-height:520px) and (orientation:landscape) {
+  .city { display:none; }
+  .title nav button { font-size:.9rem; }
+  .title aside { font-size:.73rem; bottom:2vh; }
+}

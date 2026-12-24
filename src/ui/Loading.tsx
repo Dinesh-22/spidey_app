@@ -1,13 +1,96 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
-const TIPS = ['Let go on the way up. Letting go at the bottom only buys you a faster pavement.', 'A dive before you attach turns height into speed.', 'Zip to an edge and keep jump held: you leave faster than you arrived.', 'Weakened or staggered opponents can be tethered out of the fight.', 'Dodge just before a strike lands and the attacker loses their footing.', 'Anchors are real cornices and parapets. If nothing is marked, nothing is there.'];
-/** A line you can play with while the first blocks stream in. */
-export default function Loading({ k, label }: { k: number; label: string }) {
-  const ref = useRef<HTMLCanvasElement>(null), [tip, setTip] = useState(0); useEffect(() => { const i = setInterval(() => setTip((t) => (t + 1) % TIPS.length), 4200); return () => clearInterval(i); }, []);
+
+import { useEffect, useState, type PointerEvent } from 'react';
+import styles from './Loading.module.css';
+
+const tips = [
+  'Release your web on the upswing to launch above the rooftops.',
+  'Dive before attaching a web to build speed.',
+  'Hold jump as you zip to a ledge to launch off the edge.',
+  'Dodge just before a hit to throw your attacker off balance.',
+];
+
+const face = 'M0 -140 C84 -140 112 -76 104 1 C102 38 83 65 77 91 Q68 111 31 137 Q0 153 -31 137 Q-68 111 -77 91 C-83 65 -102 38 -104 1 C-112 -76 -84 -140 0 -140Z';
+const spokes = Array.from({ length: 16 }, (_, i) => i * 22.5);
+
+// Each sector meets the next at the same radius. Bow the silk toward the hub.
+function sector(radii: number[]) {
+  return radii.map(r => `M0 ${-r} Q${r * .17} ${-r * .84} ${r * .382683} ${-r * .92388}`).join(' ');
+}
+const mesh = sector([20, 42, 66, 91, 118, 147]);
+const silk = sector([164, 212, 276, 362, 480, 646, 870]);
+
+function Mask() {
+  return <svg className={styles.mask} viewBox="-160 -160 320 320" aria-hidden>
+    <defs>
+      <clipPath id="face"><path d={face}/></clipPath>
+      <radialGradient id="suit" cx=".34" cy=".23" r=".8">
+        <stop stopColor="#ff624e"/><stop offset=".4" stopColor="#ff1037"/>
+        <stop offset=".76" stopColor="#a50029"/><stop offset="1" stopColor="#250c28"/>
+      </radialGradient>
+      <linearGradient id="rim" x2="1" y2=".35">
+        <stop stopColor="#ffdad2"/><stop offset=".35" stopColor="#ff344a"/>
+        <stop offset=".8" stopColor="#9c0d35"/><stop offset="1" stopColor="#6ebeff"/>
+      </linearGradient>
+      <linearGradient id="lens" x2=".4" y2="1">
+        <stop stopColor="#739abf"/><stop offset=".52" stopColor="white"/><stop offset="1" stopColor="#bcdfff"/>
+      </linearGradient>
+      <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+        <circle cx="2" cy="2" r="1.15" fill="#150926"/>
+      </pattern>
+      <g id="eye">
+        <path d="M6 10Q68 -22 95 -72C106 -10 92 47 58 49Q22 48 6 10Z" fill="#040919" stroke="#79122b" strokeWidth="2"/>
+        <path d="M19 14Q66 -12 88 -43C89 18 73 39 55 38Q35 37 19 14Z" fill="url(#lens)"/>
+        <path d="M26 14Q62 -6 83 -33L80 -15Q54 1 32 23Z" fill="white" opacity=".56"/>
+      </g>
+    </defs>
+    <path d={face} fill="url(#suit)" stroke="url(#rim)" strokeWidth="4"/>
+    <g clipPath="url(#face)">
+      <path d="M35 -145Q128 -25 48 74L-25 151H112V-145Z" fill="#190723" opacity=".38"/>
+      <path d={face} fill="url(#dots)" opacity=".35"/>
+      <g transform="translate(0 9) scale(.93 1)" stroke="#210d24" strokeWidth="1.6" fill="none" opacity=".84">
+        {spokes.map(angle => <path key={angle} transform={`rotate(${angle})`} d={`M0 0V-160 ${mesh}`}/>)}
+      </g>
+      <g className={styles.eyes}><use href="#eye"/><use href="#eye" transform="scale(-1 1)"/></g>
+    </g>
+  </svg>;
+}
+
+export default function Loading({ k = 0, reducedMotion = false }: { k?: number; reducedMotion?: boolean }) {
+  const [tip, setTip] = useState(0);
+  const percent = Math.round(Math.max(0, Math.min(1, k)) * 100);
   useEffect(() => {
-    const c = ref.current!, x = c.getContext('2d')!; let raf = 0, ax = innerWidth * 0.66, ay = 0, tx = ax, ty = 0, last = performance.now(); const N = 16, pts = Array.from({ length: N }, (_, i) => ({ x: ax + i * 9, y: i * 20, px: ax + i * 9, py: i * 20 })); const move = (e: PointerEvent) => { tx = e.clientX; ty = e.clientY; }; c.addEventListener('pointermove', move);
-    const loop = (t: number) => { raf = requestAnimationFrame(loop); const dt = Math.min(0.03, (t - last) / 1000); last = t; if (c.width !== innerWidth || c.height !== innerHeight) { c.width = innerWidth; c.height = innerHeight; } ax += (tx - ax) * 0.12; ay += (ty - ay) * 0.12; for (const p of pts) { const vx = (p.x - p.px) * 0.996, vy = (p.y - p.py) * 0.996; p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + 1500 * dt * dt; } for (let n = 0; n < 24; n++) { pts[0].x = ax; pts[0].y = ay; for (let i = 1; i < N; i++) { const a = pts[i - 1], b = pts[i], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1, d = (l - 22) / l / 2; a.x += dx * d; a.y += dy * d; b.x -= dx * d; b.y -= dy * d; } }
-      x.clearRect(0, 0, c.width, c.height); x.strokeStyle = '#efe9da'; x.lineWidth = 2; x.beginPath(); pts.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.stroke(); const e = pts[N - 1], f = pts[N - 2]; x.save(); x.translate(e.x, e.y); x.rotate(Math.atan2(e.y - f.y, e.x - f.x) - Math.PI / 2); x.strokeStyle = '#f0672a'; x.lineWidth = 6; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, 16); x.arc(0, 30, 14, -Math.PI / 2, Math.PI * 0.8); x.stroke(); x.restore(); }; raf = requestAnimationFrame(loop); return () => { cancelAnimationFrame(raf); c.removeEventListener('pointermove', move); };
-  }, []);
-  return <div className="screen solid load"><canvas ref={ref} aria-hidden /><section className="sheet"><h1>{label}</h1><p className="lede" aria-live="polite">{TIPS[tip]}</p><div className="bar" role="progressbar" aria-valuenow={Math.round(k * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Loading"><i style={{ width: `${k * 100}%` }} /></div></section></div>;
+    if (reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = setInterval(() => setTip(t => (t + 1) % tips.length), 5400);
+    return () => clearInterval(timer);
+  }, [reducedMotion]);
+
+  function look(event: PointerEvent<HTMLDivElement>) {
+    if (reducedMotion) return;
+    const { style } = event.currentTarget;
+    style.setProperty('--turn', `${(event.clientX / innerWidth - .5) * 32}deg`);
+    style.setProperty('--tilt', `${(.5 - event.clientY / innerHeight) * 24}deg`);
+  }
+
+  return <div className={styles.loading} data-calm={reducedMotion} onPointerMove={look}>
+    <div className={styles.stage}>
+      <svg className={styles.web} viewBox="-160 -160 320 320" aria-hidden>
+        {spokes.map((angle, i) => <g key={angle} transform={`rotate(${angle})`}>
+          <path d={`M0 0V-1100 ${silk}`} stroke={percent >= (i + 1) * 6.25 ? '#ff365b' : '#8abfff'}/>
+          <path className={styles.spark} pathLength="100" d="M0 -95V-810" style={{ animationDelay: `${-i * .81}s` }}/>
+        </g>)}
+      </svg>
+      <Mask/>
+    </div>
+    <section>
+      <div className={styles.status}>
+        <h1>Loading <span>Manhattan</span></h1>
+        <strong>{percent}<span>%</span></strong>
+      </div>
+      <div className={styles.track} role="progressbar" aria-label="Loading Manhattan" aria-valuenow={percent}>
+        <i style={{ transform: `scaleX(${percent / 100})` }}/>
+      </div>
+      <p>{tips[tip]}</p>
+    </section>
+  </div>;
 }

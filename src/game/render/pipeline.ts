@@ -39,16 +39,31 @@ export class Pipeline {
       void main(){vec3 c=s(vec2(0.))*4.+s(vec2(-1.))+s(vec2(1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.));c/=8.;if(uFirst>.5){float l=max(c.r,max(c.g,c.b));c*=smoothstep(.85,2.4,l);}gl_FragColor=vec4(c,1.);}`);
     this.up = this.mat({ tC: t(), tB: t(), uPx: px() }, `uniform sampler2D tC,tB;uniform vec2 uPx;vec3 s(vec2 o){return texture2D(tB,vUv+o*uPx).rgb;}
       void main(){vec3 b=(s(vec2(-2.,0.))+s(vec2(2.,0.))+s(vec2(0.,2.))+s(vec2(0.,-2.))+2.*(s(vec2(1.))+s(vec2(-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))))/12.;gl_FragColor=vec4(texture2D(tC,vUv).rgb+b*.92,1.);}`);
-    this.final = this.mat({ tC: t(), tB: t(), tD: t(), uBloom: { value: 0 }, uExp: { value: 1 }, uInv: { value: this.inv }, uTime: shared.uTime, uNight: shared.uNight, uPx: px(), ...this.grade }, `
-      uniform sampler2D tC,tB,tD;uniform mat4 uInv;uniform vec2 uPx;uniform float uBloom,uExp,uSpeed,uHurt,uFade,uFocusOn,uFocus,uTime,uNight,uLook,uVig;
+    this.final = this.mat({ tC: t(), tB: t(), tD: t(), uEdges: { value: false }, uBloom: { value: 0 }, uExp: { value: 1 }, uInv: { value: this.inv }, uTime: shared.uTime, uNight: shared.uNight, uPx: px(), ...this.grade }, `
+      uniform sampler2D tC,tB,tD;uniform bool uEdges;uniform mat4 uInv;uniform vec2 uPx;uniform float uBloom,uExp,uSpeed,uHurt,uFade,uFocusOn,uFocus,uTime,uNight,uLook,uVig;
       /* AgX (Sobotka) fit by Wrensch, plus a mild punch */
       vec3 agx(vec3 v){const mat3 A=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);
         v=A*v;v=clamp(log2(max(v,1e-8)),-12.47393,4.026069);v=(v+12.47393)/16.5;vec3 x2=v*v,x4=x2*x2;return 15.5*x4*x2-40.14*x4*v+31.96*x4-6.868*x2*v+.4298*x2+.1191*v-.00232;}
       vec3 agxOut(vec3 v){const mat3 B=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116);return B*v;}
       float dist(vec2 u){vec4 p=uInv*vec4(vec3(u,texture2D(tD,u).r)*2.-1.,1.);return -p.z/p.w;}
       void main(){vec2 c=vUv-.5;float r2=dot(c,c);vec3 col=texture2D(tC,vUv).rgb;
+        // Filter along high-contrast edges when hardware multisampling is off.
+        if(uEdges) {
+          vec2 h = uPx*.5;
+          vec3 luma = vec3(.299,.587,.114);
+          float nw = dot(texture2D(tC,vUv-h).rgb,luma);
+          float se = dot(texture2D(tC,vUv+h).rgb,luma);
+          float ne = dot(texture2D(tC,vUv+vec2(h.x,-h.y)).rgb,luma);
+          float sw = dot(texture2D(tC,vUv+vec2(-h.x,h.y)).rgb,luma);
+          float lo = min(min(nw,ne),min(sw,se)), hi = max(max(nw,ne),max(sw,se));
+          if(hi-lo>max(.035,hi*.16)) {
+            vec2 dir = vec2(sw+se-nw-ne,nw+sw-ne-se);
+            dir = clamp(dir/(min(abs(dir.x),abs(dir.y))+.03+.12*hi),-3.,3.)*uPx*.25;
+            col = .4*col+.3*(texture2D(tC,vUv-dir).rgb+texture2D(tC,vUv+dir).rgb);
+          }
+        }
         if(uSpeed>.01){vec2 s=c*uSpeed*.055*smoothstep(.02,.3,r2);for(int i=1;i<6;i++)col+=texture2D(tC,vUv-s*float(i)/5.).rgb;col/=6.;}
-        if(uFocusOn>.5){float d=dist(vUv),k=clamp(abs(d-uFocus)/max(uFocus,1.)*1.1-.12,0.,1.)*7.;vec3 a=col;float w=1.;for(int i=0;i<24;i++){float t=float(i)*2.39996,q=sqrt(float(i)/24.);vec2 o=vec2(cos(t),sin(t))*q*k*uPx;a+=texture2D(tC,vUv+o).rgb;w+=1.;}col=a/w;}
+        if(uFocusOn>.5){float d=dist(vUv),k=clamp(abs(d-uFocus)/max(uFocus,1.)*1.1-.12,0.,1.)*7.;vec3 a=col;float w=1.;for(int i=0;i<24;i++){float t=float(i)*2.39996,q=sqrt(float(i)/24.);vec2 o=vec2(cos(t),sin(t))*q*k*uPx;float weight=smoothstep(.35,.8,dist(vUv+o)/d);a+=texture2D(tC,vUv+o).rgb*weight;w+=weight;}col=a/w;}
         col+=texture2D(tB,vUv).rgb*uBloom;col*=uExp;col=agxOut(agx(col));
         float l=dot(col,vec3(.2126,.7152,.0722));vec3 cool=mix(vec3(.985,.995,1.03),vec3(.95,.98,1.08),uNight),warm=vec3(1.035,1.,.955);col*=mix(cool,warm,smoothstep(.12,.75,l));
         col=mix(vec3(l),col,1.16);col=max(col,0.);col=mix(col,col*col*(3.-2.*col),.55);
@@ -58,8 +73,8 @@ export class Pipeline {
   }
   private mat<T extends Record<string, IUniform>>(uniforms: T, fs: string) { const m = new ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader: `varying vec2 vUv;${fs}`, depthTest: false, depthWrite: false, blending: NoBlending, toneMapped: false }); this.mats.push(m); return m as ShaderMaterial & { uniforms: T }; }
 
-  configure(g: Graphics, w: number, h: number) {
-    this.g = g; this.w = Math.max(2, Math.round(w * this.scale)); this.h = Math.max(2, Math.round(h * this.scale)); this.free(); const { w: W, h: H } = this;
+  configure(g: Graphics, w: number, h: number, scale = this.scale) {
+    this.g = g; this.w = Math.max(2, Math.round(w * scale)); this.h = Math.max(2, Math.round(h * scale)); this.free(); const { w: W, h: H } = this;
     const rt = (x: number, y: number, type: typeof HalfFloatType | typeof UnsignedByteType | typeof FloatType = HalfFloatType, near = false) => { const r = new WebGLRenderTarget(Math.max(1, x), Math.max(1, y), { type, format: RGBAFormat, depthBuffer: false, minFilter: near ? NearestFilter : LinearFilter, magFilter: near ? NearestFilter : LinearFilter }); r.texture.generateMipmaps = false; return r; };
     this.scene = new WebGLRenderTarget(W, H, { type: HalfFloatType, samples: g.msaa, depthTexture: new DepthTexture(W, H, FloatType) }); this.hdr = rt(W, H);
     this.aoA = rt(W >> 1, H >> 1, HalfFloatType, true); this.aoB = rt(W >> 1, H >> 1); this.mips = Array.from({ length: LEVELS }, (_, i) => rt(W >> (i + 1), H >> (i + 1)));
@@ -80,7 +95,7 @@ export class Pipeline {
       for (let i = LEVELS - 2; i >= 0; i--) { u.tC.value = this.mips[i].texture; u.tB.value = src; u.uPx.value.set(2 ** (i + 2) / w / 2, 2 ** (i + 2) / h / 2); this.pass(this.up, this.mips[LEVELS + i]); src = this.mips[LEVELS + i].texture; }
       this.final.uniforms.tB.value = src;
     }
-    const n = this.final.uniforms; n.tC.value = this.hdr.texture; n.tD.value = depth; n.uBloom.value = g.bloom ? 0.10 : 0; n.uExp.value = exposure; n.uPx.value.set(1 / w, 1 / h); this.pass(this.final, null);
+    const n = this.final.uniforms; n.tC.value = this.hdr.texture; n.tD.value = depth; n.uEdges.value = !g.msaa; n.uBloom.value = g.bloom ? 0.10 : 0; n.uExp.value = exposure; n.uPx.value.set(1 / w, 1 / h); this.pass(this.final, null);
   }
   dispose() { this.free(); for (const m of this.mats) m.dispose(); this.quad.geometry.dispose(); }
 }

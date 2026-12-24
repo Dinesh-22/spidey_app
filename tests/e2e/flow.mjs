@@ -2,6 +2,18 @@
 import { session } from './lib.mjs';
 const S = await session('flow', { play: false }), { p, t, until, st } = S, btn = (n) => p.getByRole('button', { name: n, exact: false }).first(), K = p.keyboard;
 await t('first run shows no Continue', async () => (await p.getByRole('button', { name: 'Continue' }).count()) === 0);
+await t('move previews cycle without starting play', async () => {
+  const tick = await st(() => game.clock.tick);
+  for (const [index, name] of [[1, 'Web zip'], [2, 'Air trick'], [0, 'Web swing']]) {
+    await btn('Next move').click();
+    await p.getByText(name, { exact: true }).waitFor();
+    if (!(await until((i) => game.hero.previewMove === i, index))) return false;
+  }
+  await btn('Previous move').click();
+  const ok = await st((before) => game.hero.previewMove === 2 && game.mode === 'hold' && game.clock.tick === before, tick);
+  await btn('Next move').click();
+  return ok;
+});
 await t('settings open from the menu; preset applies', async () => { await btn('Settings').click(); await btn('Low').click(); const a = await until(() => game.settings.graphics.preset === 'low' && Math.abs(game.pipe.scale - 0.7) < 0.01); await btn('High').click(); return a && until(() => game.settings.graphics.preset === 'high'); });
 await t('remap swaps on conflict and says so', async () => { await p.getByRole('tab', { name: 'Controls' }).click(); await p.locator('[data-action=zip]').click(); await K.press('KeyG'); const a = await until(() => game.settings.bindings.zip[0] === 'KeyG' && game.settings.bindings.glide[0] === 'KeyE'); return a && (await p.locator('.note').innerText()).includes('swapped'); });
 await t('Esc leaves the panel', async () => { await K.press('Escape'); return until(() => !!document.querySelector('.mark')); });
