@@ -20,6 +20,9 @@ The workflow needs three repository secrets. `gh secret set` prompts for the val
 | `VERCEL_ORG_ID` | `orgId` in `.vercel/project.json` |
 | `VERCEL_PROJECT_ID` | `projectId` in `.vercel/project.json` |
 
+The Vercel project also needs a secret under **Settings > Deployment Protection > Protection Bypass for Automation**. The smoke test reads it
+through the Vercel CLI to get past the login wall on deployment URLs, so it is not stored in GitHub. If it is removed, the smoke test fails.
+
 To require approval before a release, add reviewers to the `production` environment in the GitHub settings.
 
 ## Deploy by hand
