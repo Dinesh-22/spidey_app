@@ -12,6 +12,10 @@ Values are in `src/game/config/tunables.ts`. Only non-obvious choices are explai
 | Heading control | 30 m/s² lateral | Rotates velocity without adding energy; counters the sideways pull of facade anchors |
 | Race gates | 24-32 m high, ±15 m | Placed from the measured swing height below |
 | Slingshot | 20-44 m/s, at least 0.35 rad up | A level reticle still clears the street; full charge matches swing speed |
+| Web aim assist | 0.13 rad past the target's edge; an anchor needs 0.06 rad better aim than an enemy | Forgives a near miss at 20 m without taking a shot aimed elsewhere |
+| Web range | 55 m | Reaches a circling drone from anywhere on the roof |
+| Rescue timers | 150 s | The bot needs under 10 s; the timer adds urgency, not difficulty |
+| Damage after a knockdown | x0.7 each time, down to x0.35, until the objective ends | A stuck player gets through without a difficulty menu |
 | Line shots | 3 hits in 5 s bind | Ranged option that is slower than melee; heavies need 6 |
 | Perfect-dodge focus | 0.35x for 0.9 s | Long enough to answer with a launcher |
 

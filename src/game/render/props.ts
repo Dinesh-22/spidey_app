@@ -75,20 +75,23 @@ const FAR_GEO: Record<string, () => BufferGeometry> = {
 
 /** `near` instances come first in the buffer; only those are submitted to the shadow cascades. */
 interface Pool { mesh: InstancedMesh; cap: number; range: number; near: number; /** Takes every instance beyond SHADOW_RANGE. */ far?: Pool }
-const SHADOW_RANGE = 170, CAR_LOD = 60, NO_SHADOW = new Set(['vent', 'duct', 'antenna', 'skylight', 'awning', 'balcony', 'fan', 'pipes', 'hatch', 'shelter']);
+const SHADOW_RANGE = 170, CAR_LOD = 60, SPECK = 130, NO_SHADOW = new Set(['vent', 'duct', 'antenna', 'skylight', 'awning', 'balcony', 'fan', 'pipes', 'hatch', 'shelter']);
 const RANGE: Record<string, [number, number]> = { lamp: [420, 1400], signal: [420, 700], watertower: [1000, 900], bulkhead: [700, 2600], hvac: [520, 3600], vent: [260, 3000], duct: [420, 1800], antenna: [380, 1600], skylight: [300, 1600], fireescape: [380, 1600], hydrant: [170, 220], trash: [190, 320], bench: [170, 160], mailbox: [190, 160], shelter: [260, 160], newsbox: [150, 220], rack: [150, 240], planter: [170, 300], barrier: [180, 120], awning: [150, 500], balcony: [260, 1200], fan: [150, 700], pipes: [150, 500], hatch: [150, 400] };
 /** Awning cloth. The generator picks one by adding whole turns to the yaw, which keeps both bays of a shop alike. */
 const CLOTH = ['#7c1f22', '#1d4a34', '#1f3556', '#8a5a1e', '#2a2c30', '#5d2347', '#0f5a63'].map((c) => new Color(c));
 const m4 = new Matrix4(), q4 = new Quaternion(), up = new Vector3(0, 1, 0), v3 = new Vector3(), s3 = new Vector3();
 
+/** One shape for every parked car too far away to tell apart. */
+const speck = () => merge([part(box(1.84, 0.62, 4.7), '#ffffff', -1, [0, 0.6, 0]), part(box(1.6, 0.55, 2.5), '#0b1014', -2, [0, 1.17, -0.35]), part(box(1.88, 0.3, 3.6), '#141414', 0, [0, 0.2, 0])]);
+
 /** City furniture. One instanced pool per type, refilled in slices as the player moves. */
 export class Props {
-  readonly root = new Group(); private pools = new Map<string, Pool>(); private mat = propMaterial(); private signal = signalMaterial(); private paint = VEHICLES.slice(0, 4).map((k) => vehicleMaterial(k, false)); private leaf = treeMaterial(); private cars: Pool[] = []; private treeNear: Pool[] = []; private treeFar: Pool; private treeDist: Pool; private carFar: Pool[]; private jobs: (() => void)[] = []; private at = new Vector3(1e9, 0, 0); private ver = -1; density = 1;
+  readonly root = new Group(); private pools = new Map<string, Pool>(); private mat = propMaterial(); private signal = signalMaterial(); private paint = VEHICLES.slice(0, 4).map((k) => vehicleMaterial(k, false)); private leaf = treeMaterial(); private cars: Pool[] = []; private treeNear: Pool[] = []; private treeFar: Pool; private treeDist: Pool; private carFar: Pool[]; private carSpeck: Pool; private jobs: (() => void)[] = []; private at = new Vector3(1e9, 0, 0); private ver = -1; density = 1;
   constructor() {
     const pool = (g: BufferGeometry, mat: MeshStandardMaterial, cap: number, range: number, shadow = true) => { const m = new InstancedMesh(g, mat, cap); m.count = 0; m.instanceMatrix.setUsage(DynamicDrawUsage); m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; this.root.add(m); const o: Pool = { mesh: m, cap, range, near: 0 }; let all = 0; m.onBeforeShadow = () => { all = m.count; m.count = Math.min(all, o.near); }; m.onAfterShadow = () => { m.count = all; }; return o; };
     for (const [k, [range, cap]] of Object.entries(RANGE)) this.pools.set(k, pool(GEO[k](), k === 'signal' ? this.signal : this.mat, cap, range, range > 180 && !NO_SHADOW.has(k))); for (const [k, g] of Object.entries(FAR_GEO)) this.pools.get(k)!.far = pool(g(), k === 'signal' ? this.signal : this.mat, RANGE[k][1], RANGE[k][0], false);
     this.pools.get('awning')!.mesh.setColorAt(0, CLOTH[0]);
-    this.carFar = VEHICLES.slice(0, 4).map((k) => { const p = pool(carGeometry(k, false, true), this.mat, 900, 330, false); p.mesh.setColorAt(0, TAXI); return p; });
+    this.carFar = VEHICLES.slice(0, 4).map((k) => { const p = pool(carGeometry(k, false, true), this.mat, 900, 330, false); p.mesh.setColorAt(0, TAXI); return p; }); this.carSpeck = pool(speck(), this.mat, 1600, 330, false); this.carSpeck.mesh.setColorAt(0, TAXI);
     { const o = this.pools.get('signal')!; for (const q of [o, o.far!]) q.mesh.setColorAt(0, signalCode(0)); }
     for (const [i, k] of VEHICLES.slice(0, 4).entries()) { const p = pool(carGeometry(k), this.paint[i], 700, 330); p.mesh.setColorAt(0, TAXI); this.cars.push(p); } for (const i of [1, 2]) this.treeNear.push(pool(treeGeometry(true, i), this.leaf, 260, 75, false)); this.treeFar = pool(treeGeometry(false, 3), this.leaf, 2500, 950, true); this.treeDist = pool(treeGeometry(false, 4, true), this.leaf, 9000, 950, false);
   }
@@ -108,15 +111,15 @@ export class Props {
     this.done(o, n, near); if (q) this.done(q, m, 0);
   }
   private fillCars(c: Vector3, list: Entry[]) {
-    const n = [0, 0, 0, 0], m = [0, 0, 0, 0];
+    const n = [0, 0, 0, 0], m = [0, 0, 0, 0], far = this.carSpeck; let f = 0;
     this.each('car', 330, c, list, (x, y, z, r, s, d) => {
-      const t = parkedKind(s), col = t === 2 ? TAXI : CAR_COLORS[(s * 7) % 10 | 0], near = d < CAR_LOD, o = (near ? this.cars : this.carFar)[t], k = near ? n : m; if (k[t] < o.cap) { this.put(o, k[t], x, y, z, r, 1); o.mesh.setColorAt(k[t]++, col); }
-    }); this.cars.forEach((o, i) => this.done(o, n[i])); this.carFar.forEach((o, i) => this.done(o, m[i], 0));
+      const t = parkedKind(s), col = t === 2 ? TAXI : CAR_COLORS[(s * 7) % 10 | 0]; if (d > SPECK) { if (f < far.cap) { this.put(far, f, x, y, z, r, 1); far.mesh.setColorAt(f++, col); } return; } const near = d < CAR_LOD, o = (near ? this.cars : this.carFar)[t], k = near ? n : m; if (k[t] < o.cap) { this.put(o, k[t], x, y, z, r, 1); o.mesh.setColorAt(k[t]++, col); }
+    }); this.cars.forEach((o, i) => this.done(o, n[i])); this.carFar.forEach((o, i) => this.done(o, m[i], 0)); this.done(far, f, 0);
   }
   private fillTrees(c: Vector3, list: Entry[]) {
     const n = [0, 0]; let f = 0, g = 0, i = 0;
     this.each('tree', 950, c, list, (x, y, z, r, s, d) => { i++; if (d < 75 && n[i & 1] < 260) this.put(this.treeNear[i & 1], n[i & 1]++, x, y - 0.1, z, r, s); else if (d < SHADOW_RANGE && f < this.treeFar.cap) this.put(this.treeFar, f++, x, y - 0.1, z, r, s); else if (g < this.treeDist.cap && (d < 350 || (i * 0.618) % 1 < this.density)) this.put(this.treeDist, g++, x, y - 0.1, z, r, s); });
     this.treeNear.forEach((o, k) => this.done(o, n[k])); this.done(this.treeFar, f); this.done(this.treeDist, g, 0);
   }
-  dispose() { for (const o of [...[...this.pools.values()].flatMap((x) => (x.far ? [x, x.far] : [x])), ...this.cars, ...this.carFar, ...this.treeNear, this.treeFar, this.treeDist]) { o.mesh.geometry.dispose(); o.mesh.dispose(); } this.mat.dispose(); this.signal.dispose(); for (const m of this.paint) m.dispose(); this.leaf.dispose(); }
+  dispose() { for (const o of [...[...this.pools.values()].flatMap((x) => (x.far ? [x, x.far] : [x])), ...this.cars, ...this.carFar, this.carSpeck, ...this.treeNear, this.treeFar, this.treeDist]) { o.mesh.geometry.dispose(); o.mesh.dispose(); } this.mat.dispose(); this.signal.dispose(); for (const m of this.paint) m.dispose(); this.leaf.dispose(); }
 }

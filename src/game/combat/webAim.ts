@@ -16,7 +16,7 @@ const BODY_TOP = 0.75, FAR = 220;
 /** Turns the camera reticle into a single target. Exact aim wins, near misses are assisted. */
 export class WebAimer {
   readonly out: WebAim = { kind: 'none', pos: new Vector3(), enemy: null, goal: null, blocked: false };
-  private hit = newHit(); private to = new Vector3(); private p = new Vector3(); private start = new Vector3(); private anchors: { s: number; pos: Vector3 }[] = [];
+  private held = 0; private seen = new Vector3(); private hit = newHit(); private to = new Vector3(); private p = new Vector3(); private start = new Vector3(); private anchors: { s: number; pos: Vector3 }[] = [];
   constructor(private phys: PhysicsWorld, private world: WorldStore) {}
 
   /** Angle in radians from the aim ray to the edge of a round target; 0 means the reticle is on it. */
@@ -30,8 +30,8 @@ export class WebAimer {
   }
   private sees(from: Vector3, e: Enemy) { return this.phys.clear(from, e.pos, 0.4) || this.phys.clear(from, this.p.copy(e.pos).setY(e.pos.y + 0.6), 0.3); }
 
-  solve(from: Vector3, eye: Vector3, aim: Vector3, enemies: readonly Enemy[], goals: readonly WebGoal[], lock: Enemy | null): WebAim {
-    const o = this.out, R = COMBAT.lineRange; o.kind = 'none'; o.enemy = null; o.goal = null; o.blocked = false; let best = Infinity, far = Infinity;
+  solve(from: Vector3, eye: Vector3, aim: Vector3, enemies: readonly Enemy[], goals: readonly WebGoal[], lock: Enemy | null, exact = true): WebAim {
+    const o = this.out, R = COMBAT.lineRange, kind = o.kind, hidden = o.blocked; o.kind = 'none'; o.enemy = null; o.goal = null; o.blocked = false; let best = Infinity, far = Infinity;
     const farPos = this.start; // Reused below once the far candidate has been copied out.
     let farX = 0, farY = 0, farZ = 0;
     const offer = (score: number, d: number, visible: () => boolean, pos: Vector3, set: () => void) => {
@@ -43,9 +43,14 @@ export class WebAimer {
     for (const g of goals) offer(this.miss(eye, aim, g.pos.x, g.pos.y, g.pos.z, g.radius), g.pos.distanceTo(from), () => this.phys.clear(from, g.pos, g.radius + 0.3), g.pos, () => { o.kind = 'goal'; o.goal = g; });
     // A locked target is kept unless the reticle is squarely on something else.
     if (lock?.alive && lock.pos.distanceTo(from) <= R && best > 0 && this.sees(from, lock)) { best = 0; o.kind = 'enemy'; o.enemy = lock; o.goal = null; o.pos.copy(lock.pos); }
+    // With no enemy or mission object near the reticle and nothing being fired, the mark on the scenery is refreshed 20 times a second, or at once on a quick pan.
+    if (best === Infinity && !exact && kind !== 'enemy' && kind !== 'goal' && aim.dot(this.seen) > 0.9988 && ++this.held < 3) { o.kind = kind; o.blocked = hidden; return o; } this.held = 0; this.seen.copy(aim);
     if (best > COMBAT.anchorBias) {
-      const list = this.anchors; list.length = 0;
-      this.world.sockets(from, R, (_t, _i, x, y, z) => { const s = this.miss(eye, aim, x, y, z, 0.3) + COMBAT.anchorBias; if (s < best && s < COMBAT.anchorBias + COMBAT.anchorAssist) list.push({ s, pos: new Vector3(x, y, z) }); });
+      const list = this.anchors, cone = Math.sin(COMBAT.anchorAssist); list.length = 0;
+      this.world.sockets(from, R, (_t, _i, x, y, z) => {
+        // Thousands of sockets are in range and a handful are near the reticle, so drop the rest before any trigonometry.
+        const dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, along = dx * aim.x + dy * aim.y + dz * aim.z, d2 = dx * dx + dy * dy + dz * dz; if (along <= 0 && d2 > 1) return; if (d2 > 1 && d2 - along * along > (Math.sqrt(d2) * cone + 0.31) ** 2) return;
+        const s = this.miss(eye, aim, x, y, z, 0.3) + COMBAT.anchorBias; if (s < best && s < COMBAT.anchorBias + COMBAT.anchorAssist) list.push({ s, pos: new Vector3(x, y, z) }); });
       list.sort((a, b) => a.s - b.s);
       for (const a of list.slice(0, 3)) { this.p.copy(from).sub(a.pos).normalize().multiplyScalar(0.3).add(a.pos); if (!this.phys.clear(from, this.p, 0.1)) continue; best = a.s; o.kind = 'anchor'; o.enemy = null; o.goal = null; o.pos.copy(a.pos); break; }
     }

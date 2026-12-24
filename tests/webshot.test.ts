@@ -39,6 +39,11 @@ describe('web shot', () => {
     const e = r.c.spawn('grunt', r.player.pos.clone().lerp(anchor, 0.6)); r.aimAt(e.pos); r.step(1); expect(r.c.aim.enemy).toBe(e);
     r.c.clear(); const side = anchor.clone().sub(r.player.pos), d = side.length(); const f = r.c.spawn('grunt', r.player.pos.clone().add(side.applyAxisAngle(new Vector3(0, 1, 0), 0.17).setLength(d * 0.8))); f.vel.set(0, 0, 0); r.aimAt(anchor); r.step(1); expect(r.c.aim.kind).toBe('anchor');
   });
+  it('shoots where the reticle is on the tick of the press, not where the mark was last refreshed', async () => {
+    const r = await range(), at = (x: number) => { r.cam.aim.set(x, -0.12, -1).normalize(); }; at(0); r.step(3); expect(r.c.aim.kind).toBe('surface');
+    // Small pans, so the mark may lag; pressing at every phase of the refresh must not.
+    for (let i = 1; i <= 6; i++) { r.step(40 + i); at(i * 0.03); r.step(1, ['shoot']); const to = r.c.aim.pos.clone().sub(r.cam.eye).normalize(); expect(to.angleTo(r.cam.aim)).toBeLessThan(0.02); }
+  });
   it('never targets an enemy behind a wall', async () => {
     const r = await range(), e = r.c.spawn('grunt', r.near(40, 2)); r.aimAt(e.pos); r.step(1); expect(r.c.aim.enemy).toBeNull(); r.step(1, ['shoot']); r.step(60); expect(e.bound).toBe(0);
   });

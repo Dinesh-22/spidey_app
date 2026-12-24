@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { signalTime } from './signals';
 import { carGeometry, CAR_COLORS, TAXI, vehicleMaterial, VEHICLES } from './vehicles';
 
-const WALK_LOD = 24, m = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3(1, 1, 1), up = new Vector3(0, 1, 0), right = new Vector3(1, 0, 0), pitch = new Quaternion();
+const WALK_LOD = 24, CAR_LOD = 45, KINDS = VEHICLES.length, m = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3(1, 1, 1), up = new Vector3(0, 1, 0), right = new Vector3(1, 0, 0), pitch = new Quaternion();
 /** GPU-animated pedestrians: the walk cycle lives in the vertex shader, one draw for everyone. */
 function walkerMaterial() {
   const mat = new MeshStandardMaterial({ roughness: 0.85 }); mat.customProgramCacheKey = () => 'walker';
@@ -97,9 +97,10 @@ export class CrowdView {
   readonly root = new Group(); private cars: InstancedMesh[]; /** Close and distant pedestrians: same shader, a twentieth of the triangles past WALK_LOD. */ private walk: InstancedMesh[]; private data: InstancedBufferAttribute[]; private act: InstancedBufferAttribute[]; private paint = VEHICLES.map((k) => vehicleMaterial(k, true)); private wm = walkerMaterial();
   constructor() {
     this.root.add(this.shadows);
-    this.cars = VEHICLES.map((k, i) => { const x = new InstancedMesh(carGeometry(k, true), this.paint[i], 80);
+    /* The first five meshes are detailed, the next five are the same kinds from afar. */
+    this.cars = [...VEHICLES, ...VEHICLES].map((k, i) => { const far = i >= KINDS, x = new InstancedMesh(carGeometry(k, true, far), this.paint[i % KINDS], 80);
       x.geometry.setAttribute('aState', new InstancedBufferAttribute(new Float32Array(320), 4).setUsage(DynamicDrawUsage));
-       x.frustumCulled = false; x.castShadow = x.receiveShadow = true; x.instanceMatrix.setUsage(DynamicDrawUsage); x.setColorAt(0, TAXI); x.count = 0; this.root.add(x); return x; });
+       x.frustumCulled = false; x.castShadow = !far; x.receiveShadow = true; x.instanceMatrix.setUsage(DynamicDrawUsage); x.setColorAt(0, TAXI); x.count = 0; this.root.add(x); return x; });
     const per = (n: number) => [0, 1].map(() => new InstancedBufferAttribute(new Float32Array(200 * n), n).setUsage(DynamicDrawUsage) as InstancedBufferAttribute); this.data = per(4); this.act = per(1); this.walk = [0.58, 0.19].map((detail, i) => { const g = personGeometry(detail, i === 0); g.setAttribute('aWalk', this.data[i]); g.setAttribute('aAct', this.act[i]); const w = new InstancedMesh(g, this.wm, 200); w.frustumCulled = false; w.castShadow = false; w.receiveShadow = true; w.count = 0; this.root.add(w); return w; });
   }
   update(sim: CitySim, a: number, eye: Vector3) {
@@ -110,9 +111,9 @@ export class CrowdView {
       p.y += .035;
       this.shadows.setMatrixAt(count++, m.compose(p, q, s.set(width, 1, length)));
     };
-    const n = [0, 0, 0, 0, 0];
+    const n = this.cars.map(() => 0);
     for (const car of sim.cars) {
-      const { kind } = car, mesh = this.cars[kind], index = n[kind];
+      const { kind } = car, slot = kind + ((car.x - eye.x) ** 2 + (car.z - eye.z) ** 2 > CAR_LOD * CAR_LOD ? KINDS : 0), mesh = this.cars[slot], index = n[slot];
       if (index >= mesh.instanceMatrix.count) continue;
       const delta = car.yaw - car.pyaw;
       const yaw = car.pyaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * a;
@@ -126,7 +127,7 @@ export class CrowdView {
       wheel.z = p.z;
       this.travel.set(car, wheel);
       mesh.geometry.attributes.aState.setXYZW(index, wheel.distance, car.brake ? 1 : 0, car.signal, (car.id * 0.618) % 1);
-      n[kind]++;
+      n[slot]++;
       contact(CAR_SIZE[kind][1] * 1.28, CAR_SIZE[kind][0] * 1.13);
     }
     this.cars.forEach((mesh, i) => {

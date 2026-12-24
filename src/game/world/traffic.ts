@@ -121,8 +121,8 @@ export class CitySim {
   }
 
   private obstacles(c: Car, L: number, W: number, follow: (gap: number, lead: number, rest: number) => void) {
-    const near = this.around; near.length = 0; for (const o of this.cars) if (o !== c && !o.dead && (o.x - c.x) ** 2 + (o.z - c.z) ** 2 < 1000 && !(o.road === c.road && !o.turn && !c.turn)) near.push(o); const crossing = this.people.crossing; if (!near.length && !crossing.length) return;
-    const reach = L + Math.min(20, 5 + (c.v * c.v) / 5); let car = false, foot = false;
+    const reach = L + Math.min(20, 5 + (c.v * c.v) / 5), near = this.around; near.length = 0; for (const o of this.cars) if (o !== c && !o.dead && (o.x - c.x) ** 2 + (o.z - c.z) ** 2 < (reach + CAR_SIZE[o.kind][0] + 4) ** 2 && !(o.road === c.road && !o.turn && !c.turn)) near.push(o); const crossing = this.people.crossing; let foot = !crossing.some((w) => (w.x - c.x) ** 2 + (w.z - c.z) ** 2 < (reach + 8) ** 2); if (!near.length && foot) return;
+    let car = !near.length;
     for (let d = L; d < reach && !(car && foot); d += 1.2) {
       const p = this.along(c, d);
       if (!car) for (const o of near) { const dx = p.x - o.x, dz = p.z - o.z, sn = Math.sin(o.yaw), cs = Math.cos(o.yaw), S = CAR_SIZE[o.kind], f = Math.abs(dx * sn + dz * cs), l = Math.abs(dx * cs - dz * sn), al = Math.abs(p.dx * sn + p.dz * cs), same = al > 0.8 ? W : W * al + 0.6; if (f < S[0] + 0.3 + (1 - al) * W && l < S[1] + same + 0.15) { car = true; follow(d - L - 0.6, Math.max(0, o.v * (p.dx * sn + p.dz * cs)), 1.4); break; } }

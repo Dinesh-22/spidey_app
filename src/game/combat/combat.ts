@@ -42,7 +42,7 @@ export class Combat {
     this.p = p; this.dodgeCool -= dt; this.tetherCool -= dt; this.dodge = Math.max(0, this.dodge - dt); if ((this.comboT -= dt) <= 0 && !this.attack) { this.combo = 0; this.comboHits = 0; } if (this.buffered && (this.buffered.t -= dt) <= 0) this.buffered = null;
     this.targeting(inp, p, cam);
     if (inp.pressed('attack')) this.buffered = { a: 'attack', t: COMBAT.buffer }; if (inp.pressed('launcher')) this.buffered = { a: 'launcher', t: COMBAT.buffer };
-    if (inp.pressed('dodge')) this.tryDodge(p, inp, cam); if (inp.pressed('tether')) this.tryTether(p); this.lineCool -= dt; this.lineWant = inp.pressed('shoot') ? COMBAT.shotBuffer : this.lineWant - dt; this.aimer.solve(this.chest.copy(p.pos).setY(p.pos.y + 0.45), cam.eye, cam.aim, this.enemies, this.goals, this.lock); if (this.lineWant > 0) this.shootLine(p, cam);
+    if (inp.pressed('dodge')) this.tryDodge(p, inp, cam); if (inp.pressed('tether')) this.tryTether(p); this.lineCool -= dt; this.lineWant = inp.pressed('shoot') ? COMBAT.shotBuffer : this.lineWant - dt; this.aimer.solve(this.chest.copy(p.pos).setY(p.pos.y + 0.45), cam.eye, cam.aim, this.enemies, this.goals, this.lock, this.lineWant > 0); if (this.lineWant > 0) this.shootLine(p, cam);
     const at = this.attack; if (at && (BUSY.has(p.state) || p.state === 'jump' && p.stateTime < 0.02)) this.endAttack(p);
     if (this.buffered && this.canAct(p)) { const a = this.buffered.a; this.buffered = null; this.begin(a, p, cam); }
     if (this.attack) this.advance(p, dt);
