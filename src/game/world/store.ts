@@ -50,6 +50,7 @@ export class WorldStore {
     each('watertower', (x, y, z, _r, s) => P.addCylinder(x, y + 3.6 * s, z, 3.6 * s, 1.75 * s));
     each('bulkhead', (x, y, z, r, s) => P.addBox(x, y + 1.35 * s, z, 1.5 * s, 1.35 * s, 2 * s, r));
     each('hvac', (x, y, z, r, s) => P.addBox(x, y + 0.85 * s, z, 1.1 * s, 0.85 * s, 1.5 * s, r));
+    each('shelter', (x, y, z, r) => P.addBox(x, y + 1.27, z, 2.05, 1.27, 0.55, r));
     each('car', (x, y, z, r) => P.addBox(x, y + 0.72, z, 0.92, 0.72, 2.25, r));
   }
 

@@ -1,9 +1,10 @@
 import { gridHeight, Q, Y_OFF, type Edge } from '../format';
 import type { PropBag } from './buildings';
 import { terrainAt, type Line, type Source, type Way } from './pack';
-import type { Rng } from './rng';
+import { hash2, Rng } from './rng';
 
 const TILE = 256;
+const CURBSIDE = ['tree', 'lamp', 'signal', 'hydrant', 'trash', 'bench', 'mailbox', 'shelter', 'newsbox', 'rack', 'barrier', 'planter'];
 interface Step { x: number; z: number; tx: number; tz: number; s: number }
 const total = (p: Line) => { let l = 0; for (let i = 2; i < p.length; i += 2) l += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return l; };
 /** Points every `step` metres from `start`, stopping short of `end`, with unit tangents. */
@@ -20,6 +21,8 @@ export const owner = (w: Way): [number, number] => { const n = w.p.length / 2; i
 export function streets(src: Source, tx: number, tz: number, r: Rng, H: Float32Array, grid: number, props: PropBag, free: (x: number, z: number, d: number) => boolean) {
   const x0 = tx * TILE, z0 = tz * TILE, mark: number[] = [], edges: Edge[] = [], pts: number[] = [];
   const put = (k: string, x: number, z: number, yaw: number, s: number) => { (props[k] ??= []).push([x, null, z, yaw, s]); };
+  /** Extra furniture draws from its own generator, so the established trees, lamps and parked cars stay where they are. */
+  const extra = new Rng(hash2(tx * 31 + 7, tz * 17 - 3)), clear = (px: number, pz: number, d: number) => { for (const k of CURBSIDE) for (const q of props[k] ?? []) if (Math.hypot(q[0] - px, q[2] - pz) < d) return false; return true; };
   const i16 = (v: number) => Math.max(-32767, Math.min(32767, Math.round(v)));
   const quad = (x: number, z: number, ax: number, az: number, hl: number, hw: number, kind: number) => {
     const lx = ax * hl, lz = az * hl, sx = -az * hw, sz = ax * hw;
@@ -56,6 +59,28 @@ export function streets(src: Source, tx: number, tz: number, r: Rng, H: Float32A
       if (e.cls === 1 && g > 0) continue; const d = e.oneway || g > 0 ? 1 : -1;
       for (const c of along(p, 6, a + 7, L - b - 2)) if (r.next() < 0.55) put('car', c.x - c.tz * g * (w / 2 - 1.15), c.z + c.tx * g * (w / 2 - 1.15), Math.atan2(c.tx * d, c.tz * d), r.int(64));
     }
+    curbLanes(p, e, L, a, b, quad); furnish(p, e, L, a, b, extra, put, (px, pz, d) => free(px, pz, d) && clear(px, pz, d + 0.9));
   }
   return { mark: Int16Array.from(mark), edges, epts: Float32Array.from(pts) };
+}
+
+/** Parking bays, and a painted bicycle lane on the curb side that avenues keep free of parked cars. */
+function curbLanes(p: Line, e: Way, L: number, a: number, b: number, quad: (x: number, z: number, ax: number, az: number, hl: number, hw: number, kind: number) => void) {
+  for (const g of [-1, 1]) {
+    const line = (e.w / 2 - 2.35) * g, mid = (e.w / 2 - 1.3) * g;
+    if (e.cls === 1 && g > 0) { for (const c of along(p, 6, a + 4, L - b - 3)) { quad(c.x - c.tz * mid, c.z + c.tx * mid, c.tx, c.tz, 3, 0.8, 3); quad(c.x - c.tz * line, c.z + c.tx * line, c.tx, c.tz, 3, 0.07, 0); } continue; }
+    for (const c of along(p, 6, a + 4, L - b - 2)) { quad(c.x - c.tz * line, c.z + c.tx * line, c.tx, c.tz, 0.55, 0.05, 0); const q = line + 0.45 * g; quad(c.x - c.tz * q, c.z + c.tx * q, -c.tz, c.tx, 0.45, 0.05, 0); }
+  }
+}
+/** Shelters, news boxes, bicycle racks, planters and the odd work site, all in the strip beside the curb so the walkway stays open. */
+function furnish(p: Line, e: Way, L: number, a: number, b: number, x: Rng, put: (k: string, x: number, z: number, yaw: number, s: number) => void, open: (x: number, z: number, d: number) => boolean) {
+  for (const g of [-1, 1]) {
+    let shelter = e.cls <= 2 && L > 60 && x.next() < 0.45;
+    for (const c of along(p, 9.5, a + 9.6, L - b - 6)) {
+      const sx = -c.tz * g, sz = c.tx * g, at = (d: number): [number, number] => [c.x + sx * (e.w / 2 + d), c.z + sz * (e.w / 2 + d)], u = x.next(), road = Math.atan2(-sx, -sz);
+      if (shelter) { const [px, pz] = at(1.05); if (open(px, pz, 1.9)) { put('shelter', px, pz, road, 1); shelter = false; continue; } }
+      const k = u < 0.1 ? 'newsbox' : u < 0.22 ? 'rack' : u < 0.38 ? 'planter' : u < 0.415 ? 'barrier' : ''; if (!k) continue;
+      const [px, pz] = at(k === 'planter' ? 0.85 : 0.7); if (open(px, pz, 0.7)) put(k, px, pz, road, 1);
+    }
+  }
 }
