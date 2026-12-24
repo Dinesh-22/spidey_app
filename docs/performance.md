@@ -1,0 +1,57 @@
+# Performance
+
+## Lag investigation, 2026-12-24
+
+**Cause.** This laptop runs PRIME `on-demand`, so an ordinary browser window renders on the Intel GPU, not the RTX 4060. The page asks for
+the fast GPU, but Chrome on Linux does not switch. Earlier figures in this file forced the NVIDIA GPU and so never showed the problem.
+The scene was also geometry-heavy (6.4 M triangles on every preset), and the automatic scaler only lowered resolution, which was not the bottleneck.
+
+| Intel GPU, 1080p, fixed view over 7th Avenue | Before | After |
+|---|---|---|
+| Triangles | 6.4 M | 3.1 M |
+| High | 13.8 FPS, GPU 55.9 ms | 15.8 FPS, GPU 43.0 ms |
+| Low | 21.4 FPS, GPU 31.6 ms | 31.3 FPS, GPU 17.4 ms |
+| High with the automatic governor, after 20 s | not available | 33.0 FPS |
+
+**Fixes.** `npm run play` opens the game on the NVIDIA GPU. Distant props, cars, trees and pedestrians use low-detail models, and skyline terrain
+is sampled at half density. The governor sheds MSAA, AO, shadow size, bloom and crowd before resolution. A first run on processor graphics starts on Low.
+`GPU=integrated node tools/gpu-bench.mjs` repeats the Intel measurement. The Intel GPU still does not reach 60 FPS. The tables below predate these changes.
+
+
+Machine: Intel i7-13620H, RTX 4060 **Laptop** GPU, driver 580.196.07, Linux 6.8, headless Chrome (Vulkan), production build.
+Scene: scripted swinging uptown from Times Square at 1920x1080, dynamic resolution off. Runs of 17-40 s, 2026-12-24.
+Display-capped at 60 Hz, so FPS shows only that the budget held; GPU time shows the headroom.
+
+| Preset, scene | FPS | Frame p50 / p95 / p99 ms | Missed refreshes | GPU mean / p95 ms | Sim ms | Draw calls mean / max | Triangles |
+|---|---|---|---|---|---|---|---|
+| Low, 16:24 clear | 60 | 16.7 / 18.6 / 20.7 | 0 of 871 | 4.7 / 5.8 | 0.69 | 251 / 259 | 5.1 M |
+| Medium, 16:24 clear | 60 | 16.7 / 18.7 / 19.9 | 0 of 871 | 5.6 / 5.9 | 0.83 | 261 / 268 | 5.6 M |
+| High, 16:24 clear | 60 | 16.7 / 18.4 / 20.0 | 0 of 2,251 | 5.7 / 5.9 | 0.98 | 257 / 270 | 6.2 M |
+| High, 21:00 rain | 60 | 16.7 / 18.9 / 20.3 | 0 of 871 | 5.7 / 5.9 | 0.99 | 265 / 271 | 5.9 M |
+
+- Simulation and GPU are inside their budgets (4 and 12 ms).
+- Draw calls are **slightly over** the 250 target on every preset.
+- GPU times barely differ between presets. The GPU probably lowers its clock when idle time is available, so these
+  figures understate the difference; an uncapped run is needed to compare presets properly.
+- Limiting prop shadows to 170 m cut High from 11.4 M to 6.2 M triangles and GPU time from 7.0 to 5.7 ms.
+- Leaks: over nine round trips Times Square - Central Park, textures (94), geometries (208), colliders (2,556) and tiles (42) were identical.
+## 20-minute soak (High, 1080p, full five-borough world)
+
+| Measure | Result |
+|---|---|
+| Distance | 16.73 km, 3 waypoints, 62 detours round buildings |
+| Frame p50 / p95 / p99 / max | 16.7 / 18.8 / 19.8 / 23.2 ms |
+| Missed refreshes | 3 of 71854 |
+| GPU mean / p95, sim mean | 5.71 / 5.94 ms, 1.17 ms |
+| Draw calls mean / max | 275.34 / 323 (target 250: **missed**) |
+| Triangles mean / max | 6.68 / 7.49 M |
+| Heap first / last sample | 273 / 286 MB |
+| Recoveries, failed tiles, dropped ticks | 0, 0, 2 |
+
+Two earlier attempts failed. The first exposed a shoreline respawn loop in the game (fixed). In the second the test bot, which could not turn,
+was pinned against buildings; it now detours, and the test fails if it cannot get free. The preset table above predates the full city.
+Texture and geometry counts rise as skyline tiles (156, always resident) are first drawn, then level off.
+
+**Limit of this evidence.** Resident tiles and colliders are identical in every sample from 605 s on: for roughly the second half the bot kept
+moving but stayed in one neighbourhood, making detours. The run therefore shows 20 minutes of stable play and about 10 minutes of real tile churn.
+Repeated churn is covered separately by `leaks.mjs`. A bot that can navigate round blocks would give a stronger test.
