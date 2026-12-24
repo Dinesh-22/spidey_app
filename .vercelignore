@@ -1,0 +1,11 @@
+# What `npx vercel` leaves out. This file replaces .gitignore for uploads. The city in public/city is part of the app and must be uploaded.
+/data
+/docs
+/tests
+/tools
+/public/city.next
+/public/world
+/test-results
+/.next-build.log
+.env*
+*.tsbuildinfo

@@ -1,0 +1,105 @@
+name: deploy
+
+# Pull request     -> gates -> preview deployment
+# Push to main     -> gates -> staged production build -> smoke test -> promote to the live domain
+# Needs three repository secrets: docs/deployment.md
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Explicit bash turns on pipefail, so a failed command inside a pipe fails the step.
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  # A newer commit replaces a running preview, but never interrupts a production release.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gates:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: gates
+    # Forks and Dependabot get no secrets, so they only run the gates. Manual runs deploy main only.
+    if: >-
+      github.ref == 'refs/heads/main' ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      VERCEL_CLI_VERSION: 69.10.0
+      VERCEL_TELEMETRY_DISABLED: 1
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      TARGET: ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Vercel CLI
+        run: npm install --global "vercel@$VERCEL_CLI_VERSION"
+
+      - name: Pull project settings
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel pull --yes --environment="$TARGET"
+
+      # Runs dependency install scripts and the app build, so it does not receive the token.
+      - name: Build
+        run: |
+          args=()
+          if [ "$TARGET" = production ]; then args+=(--prod); fi
+          vercel build --yes "${args[@]}"
+
+      # Production is uploaded without the live domain; it goes live in the promote step.
+      - name: Deploy
+        id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          args=()
+          if [ "$TARGET" = production ]; then args+=(--prod --skip-domain); fi
+          out=$(vercel deploy --prebuilt --yes "${args[@]}")
+          url=$(grep -oE 'https://[A-Za-z0-9.-]+\.vercel\.app' <<<"$out" | head -n 1)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed to $TARGET: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      # `vercel curl` gets past the login wall that Vercel puts on deployment URLs.
+      - name: Smoke test
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          get() { vercel curl "$1" --deployment "$URL" --yes -- --silent --show-error --fail --retry 5 --retry-all-errors --max-time 30 --output "$2"; }
+          get / "$RUNNER_TEMP/page.html"
+          grep -qi '<title>Spidey Skyrigger' "$RUNNER_TEMP/page.html"
+          # Without the city the page loads but the game cannot start, so check the index and one real chunk.
+          get /city/index.json "$RUNNER_TEMP/index.json"
+          jq --exit-status '.chunks | length > 0' "$RUNNER_TEMP/index.json" > /dev/null
+          get /city/c/0_0.bin "$RUNNER_TEMP/chunk.bin"
+          gzip --test < "$RUNNER_TEMP/chunk.bin"
+
+      - name: Promote to production
+        if: env.TARGET == 'production'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          URL: ${{ steps.deploy.outputs.url }}
+        run: vercel promote "$URL" --yes --timeout 5m
