@@ -95,18 +95,20 @@ export class Combat {
   private tryTether(p: Player) {
     if (this.tetherCool > 0 || BUSY.has(p.state) && p.state !== 'perch') return; const e = this.lock ?? this.soft; if (!e || e.pos.distanceTo(p.pos) > COMBAT.tetherRange || !this.phys.clear(p.pos, e.pos, 0.5)) { this.events.push({ type: 'tetherMiss' }); return; }
     this.tetherCool = COMBAT.tetherCooldown * (this.fastTether ? 0.6 : 1); this.tether = { to: e, t: 0 }; this.events.push({ type: 'tether' }); p.faceYaw = null; p.yaw = Math.atan2(-(e.pos.x - p.pos.x), -(e.pos.z - p.pos.z));
-    if (e.health <= e.def.health * COMBAT.captureHealth || (e.vulnerable && e.def.weight < 1.5)) { e.capture(); this.captured++; this.events.push({ type: 'capture', pos: e.pos.clone() }); this.onDown(e); }
+    if (e.health <= e.def.health * COMBAT.captureHealth || (e.vulnerable && e.def.weight < 1.5)) this.subdue(e);
     else { const k = this.a.copy(p.pos).sub(e.pos); const d = k.length(); // Launch speed that lands the target ~1.8 m short: a 0.33 s hop, then 12 m/s^2 of sliding friction.
       const v = 12 * (Math.sqrt(0.109 + Math.max(0, d - 1.8) / 6) - 0.33); k.setY(0).normalize().multiplyScalar(v * e.def.weight * (e.def.weight < 1.5 ? 1 : 0.4)); e.damage(3, k, e.def.weight < 1.5 ? 3.5 : 0, 0.85); }
   }
 
   /** One press, one web, at whatever is highlighted. Works from any state with a free hand, including mid-swing. */
+  /** Takes an enemy out of the fight, wrapped up and counted. */
+  subdue(e: Enemy) { e.capture(); this.captured++; this.events.push({ type: 'capture', pos: e.pos.clone() }); this.onDown(e); }
   private shootLine(p: Player, cam: CameraIntent) {
     if (this.lineCool > 0 || p.state === 'recover' || p.state === 'stunned' || p.state === 'vault' || p.state === 'ledge') return;
     this.lineWant = 0; this.lineCool = COMBAT.lineCooldown; this.lineHand = p.rope ? -p.rope.hand : 1; const A = this.aim, miss = A.kind === 'range' || A.kind === 'none';
     const from = this.chest.clone(); from.x += Math.cos(cam.yaw) * 0.25 * this.lineHand; from.z -= Math.sin(cam.yaw) * 0.25 * this.lineHand; const dir = A.kind === 'none' ? cam.aim.clone() : A.pos.clone().sub(from).normalize();
     if ((A.enemy || A.goal) && p.grounded && !this.attack) p.yaw = Math.atan2(-dir.x, -dir.z);
-    this.lines.push({ pos: from, prev: from.clone(), vel: dir.multiplyScalar(COMBAT.lineSpeed), life: COMBAT.lineRange / COMBAT.lineSpeed + 0.1, damage: COMBAT.lineDamage, push: 0, to: A.enemy, goal: A.goal, on: A.kind });
+    this.lines.push({ pos: from, prev: from.clone(), vel: dir.multiplyScalar(COMBAT.lineSpeed), /* A miss is spent before it reaches what was marked too far. */ life: COMBAT.lineRange / COMBAT.lineSpeed + (miss ? -0.03 : 0.1), damage: COMBAT.lineDamage, push: 0, to: A.enemy, goal: A.goal, on: A.kind });
     this.events.push({ type: 'line', at: A.kind === 'none' ? from.clone().addScaledVector(cam.aim, 20) : A.pos.clone() }); if (miss) this.events.push({ type: 'webMiss', why: A.kind === 'range' ? 'range' : 'none' });
   }
   private stick(s: Line, at: Vector3, to: Enemy | null, on: AimKind) { s.life = 0; this.strands.push({ pos: at.clone(), to, t: 0 }); if (this.strands.length > 6) this.strands.shift(); this.events.push({ type: 'webHit', pos: at.clone(), on }); }
@@ -119,7 +121,7 @@ export class Combat {
       let hit: Enemy | null = null, ht = Infinity; for (const e of this.enemies) { if (!e.alive) continue; this.b.copy(e.pos).sub(s.pos); const t = Math.min(len, Math.max(0, this.b.dot(step) / (len || 1))); this.b.addScaledVector(step, -t / (len || 1)); if (Math.hypot(this.b.x, this.b.z) < 0.5 * e.def.bulk && Math.abs(this.b.y) < 1 && t < ht) { ht = t; hit = e; } }
       if (this.phys.sweepBall(s.pos, step, 0.06, this.hit) && this.hit.t < ht) { if (s.to || s.goal) this.events.push({ type: 'webMiss', why: 'blocked' }); this.stick(s, this.b.copy(s.pos).addScaledVector(step, this.hit.t / (len || 1)), null, s.on === 'anchor' ? 'anchor' : 'surface'); continue; }
       s.pos.add(step); if (!hit) continue; this.stick(s, hit.pos, hit, 'enemy'); hit.bound++; hit.boundT = COMBAT.bindTime; const need = hit.def.weight < 1.5 ? COMBAT.bindHits : COMBAT.bindHits * 2;
-      if (hit.bound >= need) { hit.capture(); this.captured++; this.events.push({ type: 'capture', pos: hit.pos.clone() }); this.onDown(hit); }
+      if (hit.bound >= need) this.subdue(hit);
       else { const dead = hit.damage(s.damage * this.damageScale, this.b.copy(s.vel).setY(0).normalize().multiplyScalar(1.5), 0, 0.45); this.events.push({ type: 'hit', pos: hit.pos.clone(), power: 0.15, kill: dead }); if (dead) this.onDown(hit); }
     }
     if (this.lines.some((s) => s.life <= 0)) this.lines = this.lines.filter((s) => s.life > 0);

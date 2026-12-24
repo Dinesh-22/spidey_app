@@ -51,6 +51,9 @@ describe('web shot', () => {
     const r = await range(), e = r.c.spawn('grunt', r.near(0, -COMBAT.lineRange - 15)); r.aimAt(e.pos); r.step(1); expect(r.c.aim.kind).toBe('range'); r.step(1, ['shoot']); expect(r.c.events.some((x) => x.type === 'webMiss' && x.why === 'range')).toBe(true); r.c.events.length = 0; r.step(60);
     r.c.clear(); r.cam.aim.set(0, 1, 0); r.step(1); expect(r.c.aim.kind).toBe('none'); r.step(1, ['shoot']); expect(r.c.events.some((x) => x.type === 'webMiss' && x.why === 'none')).toBe(true);
   });
+  it('never lands a shot that was marked too far', async () => {
+    const r = await range(); let tried = 0; for (const extra of [1, 2, 4, 6]) { const e = r.c.spawn('grunt', r.near(0, -COMBAT.lineRange - extra)); r.aimAt(e.pos); r.step(1); if (r.c.aim.kind !== 'range') { r.c.clear(); continue; } tried++; r.c.events.length = 0; e.pos.z = r.player.pos.z - COMBAT.lineRange - extra; r.step(1, ['shoot']); r.step(70); expect(kinds(r.c)).not.toContain('webHit'); r.c.clear(); } expect(tried).toBeGreaterThan(1);
+  });
   it('follows a moving mission target and reports the hit', async () => {
     const r = await range(), g = { id: 'drone', pos: r.near(0, -20).setY(8), radius: 1 }; const got: string[] = []; r.c.onGoal = (id) => got.push(id); r.c.goals = [g]; r.aimAt(g.pos); r.step(1); expect(r.c.aim.kind).toBe('goal'); r.step(1, ['shoot']); for (let i = 0; i < 40; i++) { g.pos.x += 0.1; r.step(1); } expect(got).toEqual(['drone']);
   });

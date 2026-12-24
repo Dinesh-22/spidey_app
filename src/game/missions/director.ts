@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import type { Player } from '../character/player';
 import type { Combat } from '../combat/combat';
 import type { EnemyKind } from '../combat/data';
+import type { Enemy } from '../combat/enemy';
 import type { WebGoal } from '../combat/webAim';
 import type { InputFrame } from '../input/buffer';
 import { newHit, type PhysicsWorld } from '../physics/physics';
@@ -22,7 +23,7 @@ export interface Person { pos: Vector3; yaw: number; hold: number; safe: boolean
 export interface Drone { pos: Vector3; prev: Vector3; hits: number; hurt: number }
 
 const DOWN = new Vector3(0, -1, 0), GATE_R = 8.5, /** Gates are tall ovals: swing arcs vary far more in height than in line. */ GATE_H = 15;
-const HOLD = { relay: 1.6, person: 0.9 }, REACH = { relay: 4, person: 3 }, /** Each knockdown on an objective lets this share of damage through, down to a floor. */ EASE = 0.7, EASE_MIN = 0.35;
+const HOLD = { relay: 1.6, person: 0.9 }, REACH = { relay: 4, person: 3 }, /** Each knockdown on an objective lets this share of damage through, down to a floor. */ EASE = 0.7, EASE_MIN = 0.35, /** Metres below its post at which an enemy has fallen off the site. */ FALLEN = 6;
 
 /** Missions, trials, street incidents and progression. Advances on simulation ticks. */
 export class Director {
@@ -56,6 +57,8 @@ export class Director {
   start(id: string, p: Player, step = 0): boolean {
     const m = missionById(id); if (!m || !this.available(m)) return false; this.reset(); this.incident = null; this.active = m; this.step = step - 1; this.elapsed = 0; this.result = this.offer = null; this.save.track = m.id; this.events.push({ type: 'start', text: m.title }); this.advance(p); return true;
   }
+  /** Switches to another save, leaving nothing behind from the last session. */
+  open(save: SaveData) { this.abandon(true); this.incident = null; this.result = this.offer = null; this.near = null; this.line = ''; this.save = save; }
   /** Resumes a failed attempt at the objective where it ended. */
   retry(p: Player) { const r = this.result; return !!r?.failed && this.start(r.id, p, r.step); }
   restart(p: Player) { const id = this.active?.id ?? this.result?.id; return !!id && this.start(id, p); }
@@ -69,7 +72,7 @@ export class Director {
   }
   private complete(p: Player) {
     const m = this.active!, first = !this.save.done.includes(m.id), was = this.level; this.active = null; this.reset(); if (first) { this.save.done.push(m.id); this.gain(m.xp, p, true); }
-    const next = nextStory(this.save.done); this.save.track = next; this.say(m.outro);
+    const next = nextStory(this.save.done), t = this.save.track; if (!t || t === m.id) this.save.track = next; // Something chosen along the way is kept. this.say(m.outro);
     this.result = { id: m.id, title: m.title, text: this.trialText ?? m.outro, time: this.elapsed, xp: first ? m.xp : 0, perks: LEVELS.slice(was, this.level).map((l) => l.perk), first, next, finale: first && m.id === CAMPAIGN[CAMPAIGN.length - 1], failed: null, step: 0 }; this.trialText = null; this.events.push({ type: 'complete', text: m.title });
   }
   private trialText: string | null = null;
@@ -116,13 +119,15 @@ export class Director {
   private aimGoal(id: string, pos: Vector3, radius: number) { this.goal.id = id; this.goal.pos.copy(pos); this.goal.radius = radius; this.combat.goals = [this.goal]; }
 
   private fight(o: Extract<Objective, { type: 'defeat' }>, p: Player) {
-    const foes = this.combat.enemies;
+    const foes = this.combat.enemies; if (this.active!.steps.some((q) => (q.type === 'web' || q.type === 'relay') && q.at.x === o.at.x && q.at.z === o.at.z)) this.relay = this.resolve(o.at);
     if (!this.spawned) { // A street brawl happens where the player stands; a roof fight at the site.
       const street = !o.at.roof; if (street && !this.brawl && p.grounded && Math.hypot(p.pos.x - o.at.x, p.pos.z - o.at.z) < 70) this.brawl = p.pos.clone().setY(p.pos.y - 0.875);
       const at = street ? this.brawl : this.site(o.at, p); if (street) this.markers.push({ pos: this.approx(o.at, p), kind: 'beacon', radius: 1.5, dim: true }); if (!at) return;
       this.spawned = this.spawnWave(o.waves[this.wave], at) > 0; if (!this.spawned && street) this.brawl = null; if (this.spawned) { if (street || this.wave) foes.forEach((e) => e.alert()); this.events.push({ type: 'wave' }); } return;
     }
-    if (foes.some((e) => e.alive)) { const t = this.brawl ?? this.resolve(o.at); if (t && p.pos.distanceTo(t) > 60) this.beacon(t); return; }
+    // Nobody has to be hunted down: whoever lands on a lower roof is out of the fight, and the nearest one left is marked when out of reach.
+    let left: Enemy | null = null; for (const e of foes) { if (!e.alive) continue; if (e.grounded && e.pos.y < e.home.y - FALLEN) { this.combat.subdue(e); continue; } if (!left || e.pos.distanceTo(p.pos) < left.pos.distanceTo(p.pos)) left = e; }
+    if (left) { if (left.pos.distanceTo(p.pos) > 25) this.beacon(left.pos.clone().setY(left.pos.y - 0.95)); return; }
     if (++this.wave >= o.waves.length) this.advance(p); else this.spawned = false;
   }
   private chase(o: Extract<Objective, { type: 'drone' }>, p: Player, dt: number) {

@@ -53,9 +53,23 @@ describe('campaign', () => {
     expect(g.d.retry(g.player)).toBe(true); expect(g.d.step).toBe(at); g.step(); expect(g.d.timeLeft).toBeGreaterThan(60); expect(g.d.people.every((q) => !q.safe)).toBe(true); expect(g.d.save.xp).toBe(560);
   });
   it('a knockdown restarts the objective and eases the damage taken', async () => { const g = await game(old(['first-line'])); g.d.start('dead-air', g.player); const s = g.d.step; g.d.onDown(); expect(g.d.step).toBe(s); expect(g.d.active?.id).toBe('dead-air'); expect(g.c.damageTaken).toBeLessThan(1); g.d.start('dead-air', g.player); expect(g.c.damageTaken).toBe(1); });
+  it('an enemy knocked off the roof is out of the fight, so the wave can still be cleared', async () => {
+    const g = await game(old(['first-line'])), i = MISSIONS.find((m) => m.id === 'dead-air')!.steps.findIndex((o) => o.type === 'defeat'); g.d.start('dead-air', g.player, i); g.step(5); const foes = g.c.enemies; expect(foes.length).toBeGreaterThan(0); const at = g.d.step;
+    for (const e of foes) { e.home.y = e.pos.y + 18; e.grounded = true; } g.step(400); expect(foes.every((e) => !e.alive)).toBe(true); expect(g.d.step > at || g.d.view(g.player)!.progress.includes('wave 2')).toBe(true);
+  });
+  it('an enemy that has wandered out of reach is marked', async () => {
+    const g = await game(old(['first-line'])), i = MISSIONS.find((m) => m.id === 'dead-air')!.steps.findIndex((o) => o.type === 'defeat'); g.d.start('dead-air', g.player, i); g.step(5); expect(g.c.enemies.length).toBeGreaterThan(0);
+    for (const e of g.c.enemies) e.pos.x += 40; g.step(1); expect(g.d.destination()?.pos?.distanceTo(g.c.enemies[0].pos)).toBeLessThan(12);
+  });
+  it('keeps the relay mast standing during the fight around it', async () => { const g = await game(old(['first-line'])), m = MISSIONS.find((q) => q.id === 'dead-air')!, i = m.steps.findIndex((o, k) => o.type === 'defeat' && m.steps[k - 1]?.type === 'web'); expect(i).toBeGreaterThan(0); g.d.start('dead-air', g.player, i); g.step(3); expect(g.d.relay).not.toBeNull(); });
 });
 
 describe('tracking and saves', () => {
+  it('a destination chosen during a mission survives finishing it', async () => { const g = await game(); g.d.start('first-line', g.player); g.d.track({ x: 40, z: 60 }); while (g.d.active) { const o = g.d.objective!; if (o.type === 'feat') g.d.feat(o.feat, o.count); else { const t = g.d.markers[0]?.pos; if (t) g.player.pos.copy(t).setY(t.y + 0.9); for (const e of g.c.enemies) if (e.alive) e.capture(); if (g.c.goals[0]) g.c.onGoal?.(g.c.goals[0].id); } g.step(1, ['interact']); } expect(g.d.save.track).toEqual({ x: 40, z: 60 }); });
+  it('opening a save forgets the last session: no failed result, no street crew left to pay out', async () => {
+    const g = await game(old(['first-line', 'dead-air', 'terminal'], 560)); Object.assign(g.d, { incident: { at: g.player.pos.clone(), live: true } }); g.d.result = { id: 'load-bearing', title: '', text: '', time: 0, xp: 0, perks: [], first: false, next: null, finale: false, failed: 'late', step: 3 };
+    g.d.open(newSave()); expect(g.d.status('load-bearing')).toBe('locked'); g.step(2); expect(g.d.save.xp).toBe(0);
+  });
   it('a finished mission points at the next one, and free roam clears it', async () => { const g = await game(); g.finish('first-line'); expect(g.d.save.track).toBe('dead-air'); expect(g.d.destination()).toMatchObject({ x: MISSIONS.find((m) => m.id === 'dead-air')!.start.x, mission: { id: 'dead-air' } }); g.d.track(null); expect(g.d.destination()).toBeNull(); });
   it('old saves resume at the next unlocked mission and keep everything else', () => { const s = old(['first-line', 'dead-air', 'avenue'], 400); expect(s.track).toBe('terminal'); expect(s.xp).toBe(400); expect(s.best).toEqual({ avenue: 61.2 }); expect(s.stats.defeated).toBe(3); expect(old([...CAMPAIGN]).track).toBeNull(); });
   it('tracking survives a save and reload; a cleared destination stays cleared', () => { const s = { ...newSave(), done: ['first-line'] }, trip = (x: SaveData) => parseSave(JSON.parse(JSON.stringify(x)))!; expect(trip({ ...s, track: { x: 5, z: -9 } }).track).toEqual({ x: 5, z: -9 }); expect(trip({ ...s, track: 'avenue' }).track).toBe('avenue'); expect(trip({ ...s, track: null }).track).toBeNull(); });

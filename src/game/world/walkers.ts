@@ -73,7 +73,7 @@ export class Walkers {
       case 'idle': case 'startle': if (w.back > 0) w.back -= dt; if (w.t < 0) { w.mode = 'walk'; w.act = Act.None; } break;
       case 'talk': if (w.t < 0) this.part(w); break;
       case 'corner': if ((w.x - w.tx) ** 2 + (w.z - w.tz) ** 2 < 0.36 || w.t < 0) { w.mode = 'walk'; this.resync(w); if (!w.fear && this.r() < 0.4) this.kerb(w); } break;
-      case 'wait': if (w.fear > 0.3) { w.mode = 'walk'; w.dir = -w.dir as 1 | -1; } else if (this.clear(w)) { w.mode = 'cross'; w.act = Act.None; w.t = 30; } break;
+      case 'wait': if (w.fear > 0.3) { w.mode = 'walk'; w.dir = -w.dir as 1 | -1; } else if (this.clear(w)) { w.mode = 'cross'; w.act = Act.None; w.t = 30; } else if (w.t < -90) { w.act = Act.None; this.corner(w); } break; // Too wide for this pace: go round the block.
       case 'cross': if ((w.x - w.tx) ** 2 + (w.z - w.tz) ** 2 < 0.36 || w.t < 0) { w.side = -w.side as 1 | -1; w.mode = 'walk'; this.resync(w); this.corner(w); } break;
     }
   }

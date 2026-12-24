@@ -46,7 +46,7 @@ export class Game {
 
   /** Starts a fresh story or restores a validated save. Call load() afterwards. */
   begin(save: SaveData | null) {
-    this.combat.clear(); this.director.abandon(true); this.director.save = save ? structuredClone(save) : newSave(); this.director.perks(this.player); const s = this.director.save, ok = save !== null && this.streamer.covered(s.pos[0], s.pos[2]);
+    this.combat.clear(); this.director.open(save ? structuredClone(save) : newSave()); this.director.perks(this.player); const s = this.director.save, ok = save !== null && this.streamer.covered(s.pos[0], s.pos[2]);
     if (ok) this.spawn(s.pos[0], s.pos[1] + 0.05, s.pos[2], s.yaw); else this.spawn(START.x, 18.5, START.z, START.yaw);
   }
   /** Persists the last safe standing position, never a mid-air one. */
