@@ -18,7 +18,7 @@ interface Props {
   save: SaveData | null;
   settings: Settings;
   play: (save: SaveData | null) => void;
-  open: (panel: 'controls' | 'graphics' | 'about' | 'new') => void;
+  open: (panel: 'controls' | 'graphics' | 'about' | 'new' | 'trailer') => void;
 }
 
 export default function TitleScreen({ game, save, settings, play, open }: Props) {
@@ -41,6 +41,7 @@ export default function TitleScreen({ game, save, settings, play, open }: Props)
       <nav aria-label="Main menu">
         {save && <button className="act primary" autoFocus onClick={() => play(save)}>Continue <small>{missionById(nextStory(save.done))?.title ?? 'Free roam'} · {save.xp} XP</small></button>}
         <button className={save ? "act" : "act primary"} autoFocus={!save} onClick={() => save ? open('new') : play(null)}>New game</button>
+        <button className="act" onClick={() => open('trailer')}>Watch trailer</button>
         <button className="act" onClick={() => open('controls')}>Controls</button>
         <button className="act" onClick={() => open('graphics')}>Settings</button>
         <button className="act" onClick={() => open('about')}>About the city</button>

@@ -1,0 +1,3 @@
+.trailer { flex-direction:column; align-items:center; justify-content:center; gap:1rem; padding:1rem; overflow:hidden; }
+.trailer video { width:100%; min-height:0; max-height:calc(100dvh - 6rem); aspect-ratio:16/9; object-fit:contain; background:#000; }
+.trailer button { flex:none; }
